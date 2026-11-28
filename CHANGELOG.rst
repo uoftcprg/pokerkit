@@ -4,6 +4,33 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+Version 0.7.9 (Planned)
+-----------------------
+
+This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now tested in ``pokerkit/tests/test_rules.py``.
+
+**Added**
+
+- Added ``pokerkit.state.Opening.HIGH_HAND_THEN_HIGH_CARD`` (a tie for the high hand showing is broken by the high card by suit).
+- Added ``pokerkit.games.SevenCardStud.high_card_tie_breaking_status``.
+- Added unit tests for the 2024 WSOP Tournament Rules.
+
+**Changed**
+
+- Fixed-limit games allow one bet and four raises on each betting round (Rule 100.b). ``pokerkit.games.FixedLimitPokerMixin.max_completion_betting_or_raising_count`` is now ``5``, and the posted blinds or straddles count as the opening bet of the first betting round. A completion of the bring-in still counts as the bet, not a raise.
+- Non-standard folds are allowed (with a warning) in tournaments, as they are binding (Rule 84).
+- In tournaments, all-in hands may not be mucked (Rule 70).
+- The only live hand remaining in a pot is awarded the pot instead of being mucked, even if not shown (Rule 72).
+- In stud games, the odd chip goes to the high card by suit in the best five-card hand (Rule 73).
+- If identical hands win both the high and the low, the pot is split as evenly as possible (Rule 73).
+- In ``pokerkit.games.FixedLimitSevenCardStud``, a tie for the high hand showing is broken by the high card by suit.
+- If the bring-in is all-in for less than the bring-in, the other players must enter for at least the full bring-in.
+- When the deck runs out during a draw, the discards from the current draw are not reshuffled into the deck (unless there are no other cards left).
+
+**Bugfixes**
+
+- Burn the chips (with a warning) instead of raising an ``AssertionError`` when every player eligible for a side pot has folded.
+
 Version 0.7.8 (November 20, 2026)
 ---------------------------------
 

@@ -1566,11 +1566,13 @@ class StateTestCase(TestCase):
             )
 
         self.assertFalse(state.status)
-        self.assertEqual(tuple(state.pots), (Pot(0, 6, ()),))
-        self.assertEqual(tuple(state.pot_amounts), (6,))
-        self.assertEqual(state.total_pot_amount, 6)
+        self.assertEqual(state.statuses, [False, False, True])
+        self.assertEqual(state.hole_card_statuses[2], [False, False])
+        self.assertEqual(tuple(state.pots), (Pot(0, 0, (2,)),))
+        self.assertEqual(tuple(state.pot_amounts), (0,))
+        self.assertEqual(state.total_pot_amount, 0)
         self.assertEqual(state.starting_stacks, (200,) * 3)
-        self.assertEqual(state.stacks, [198] * 3)
+        self.assertEqual(state.stacks, [198, 198, 204])
 
     def test_post_bets(self) -> None:
         def create_state(blinds_or_straddles: ValuesLike) -> State:

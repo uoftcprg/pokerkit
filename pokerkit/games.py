@@ -378,7 +378,7 @@ class FixedLimitPokerMixin:
     betting_structure: ClassVar[BettingStructure] = (
         BettingStructure.FIXED_LIMIT
     )
-    max_completion_betting_or_raising_count: ClassVar[int | None] = 4
+    max_completion_betting_or_raising_count: ClassVar[int | None] = 5
 
 
 class PotLimitPokerMixin:
@@ -1274,6 +1274,10 @@ class SevenCardStud(Poker, ABC):
     """The maximum number of completions, bettings, or raisings."""
     low: ClassVar[bool]
     """The low status."""
+    high_card_tie_breaking_status: ClassVar[bool] = False
+    """Whether a tie for the high hand showing is broken by the high
+    card by suit instead of position.
+    """
 
     def __init__(
             self,
@@ -1289,6 +1293,16 @@ class SevenCardStud(Poker, ABC):
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
     ) -> None:
+        if self.low:
+            if self.high_card_tie_breaking_status:
+                raise ValueError('bad opening configuration')
+
+            opening = Opening.LOW_HAND
+        elif self.high_card_tie_breaking_status:
+            opening = Opening.HIGH_HAND_THEN_HIGH_CARD
+        else:
+            opening = Opening.HIGH_HAND
+
         super().__init__(
             automations,
             (
@@ -1306,7 +1320,7 @@ class SevenCardStud(Poker, ABC):
                     (True,),
                     0,
                     False,
-                    Opening.LOW_HAND if self.low else Opening.HIGH_HAND,
+                    opening,
                     small_bet,
                     self.max_completion_betting_or_raising_count,
                 ),
@@ -1315,7 +1329,7 @@ class SevenCardStud(Poker, ABC):
                     (True,),
                     0,
                     False,
-                    Opening.LOW_HAND if self.low else Opening.HIGH_HAND,
+                    opening,
                     big_bet,
                     self.max_completion_betting_or_raising_count,
                 ),
@@ -1324,7 +1338,7 @@ class SevenCardStud(Poker, ABC):
                     (True,),
                     0,
                     False,
-                    Opening.LOW_HAND if self.low else Opening.HIGH_HAND,
+                    opening,
                     big_bet,
                     self.max_completion_betting_or_raising_count,
                 ),
@@ -1333,7 +1347,7 @@ class SevenCardStud(Poker, ABC):
                     (False,),
                     0,
                     False,
-                    Opening.LOW_HAND if self.low else Opening.HIGH_HAND,
+                    opening,
                     big_bet,
                     self.max_completion_betting_or_raising_count,
                 ),
@@ -1355,6 +1369,7 @@ class FixedLimitSevenCardStud(FixedLimitPokerMixin, SevenCardStud):
     deck = Deck.STANDARD
     hand_types = (StandardHighHand,)
     low = False
+    high_card_tie_breaking_status = True
 
     @classmethod
     def create_state(

@@ -195,7 +195,7 @@ If you want to create a state of a variant not listed above, you will have to de
 |         +-------------------------------+----------------------------------------------------------------------------------------------------------------------------+
 |         | Min Completion/Bet/Raise      | Minimum completion/bet/raise size.                                                                                         |
 |         +-------------------------------+----------------------------------------------------------------------------------------------------------------------------+
-|         | Max # of Completion/Bet/Raise | Maximum number of completions/bets/raises, should be ``None`` for unlimited.                                               |
+|         | Max # of Completion/Bet/Raise | Maximum number of completions/bets/raises (posted blinds count as a bet), ``None`` for unlimited.                          |
 +---------+-------------------------------+----------------------------------------------------------------------------------------------------------------------------+
 | Betting Structure                       | Betting limits such as no-limit, pot-limit, or fixed-limit.                                                                |
 +-----------------------------------------+----------------------------------------------------------------------------------------------------------------------------+
@@ -483,7 +483,7 @@ Streets describe each betting round and the dealing(s) before it. When you defin
            draw_status=False,
            opening=Opening.HIGH_CARD,
            min_completion_betting_or_raising_amount=2,
-           max_completion_betting_or_raising_count=4,
+           max_completion_betting_or_raising_count=5,
        ),
        Street(
            card_burning_status=True,
@@ -492,7 +492,7 @@ Streets describe each betting round and the dealing(s) before it. When you defin
            draw_status=False,
            opening=Opening.LOW_HAND,
            min_completion_betting_or_raising_amount=2,
-           max_completion_betting_or_raising_count=4,
+           max_completion_betting_or_raising_count=5,
        ),
        Street(
            card_burning_status=True,
@@ -501,7 +501,7 @@ Streets describe each betting round and the dealing(s) before it. When you defin
            draw_status=False,
            opening=Opening.LOW_HAND,
            min_completion_betting_or_raising_amount=4,
-           max_completion_betting_or_raising_count=4,
+           max_completion_betting_or_raising_count=5,
        ),
        Street(
            card_burning_status=True,
@@ -510,7 +510,7 @@ Streets describe each betting round and the dealing(s) before it. When you defin
            draw_status=False,
            opening=Opening.LOW_HAND,
            min_completion_betting_or_raising_amount=4,
-           max_completion_betting_or_raising_count=4,
+           max_completion_betting_or_raising_count=5,
        ),
        Street(
            card_burning_status=True,
@@ -519,7 +519,7 @@ Streets describe each betting round and the dealing(s) before it. When you defin
            draw_status=False,
            opening=Opening.LOW_HAND,
            min_completion_betting_or_raising_amount=4,
-           max_completion_betting_or_raising_count=4,
+           max_completion_betting_or_raising_count=5,
        ),
    )
 
@@ -622,7 +622,7 @@ You may wonder why the word "starting" was used here. This is because we expand 
 Optional: Divmod
 ^^^^^^^^^^^^^^^^
 
-This is an optional parameter. It is a callable that divides up a pot among the winners who are entitled to win the pot. By default, PokerKit divides up the pot differently depending on the numeric type being used (integral (``int``, etc.) or real (``float``, etc.)). If PokerKit deems that the values in the poker state are integral, the pot is divided evenly using floor division (``//``). The remainder (akin to odd-chips) is given to the player most out of position. If PokerKit deems that the values in the poker state are real, the pot is divided up using true division (``/``) among the winners. To be safe, if you want to always handle the chip values as integers, make sure all numerical values supplied to PokerKit states are integral. Obviously, if you want to handle all the chip values as real values, supply them as floats, fractions, et cetera.
+This is an optional parameter. It is a callable that divides up a pot among the winners who are entitled to win the pot. By default, PokerKit divides up the pot differently depending on the numeric type being used (integral (``int``, etc.) or real (``float``, etc.)). If PokerKit deems that the values in the poker state are integral, the pot is divided evenly using floor division (``//``). The remainder (akin to odd-chips) is given to the player most out of position (i.e., the first seat left of the button) in button games and to the player with the highest card by suit in their best five-card hand in stud games. If identical hands win both the high and the low halves of a pot, the remainders are distributed so that the pot is split as evenly as possible (2024 WSOP Tournament Rules, Rule 73). If PokerKit deems that the values in the poker state are real, the pot is divided up using true division (``/``) among the winners. To be safe, if you want to always handle the chip values as integers, make sure all numerical values supplied to PokerKit states are integral. Obviously, if you want to handle all the chip values as real values, supply them as floats, fractions, et cetera.
 
 The user may want to use dollar values with two decimal places. PokerKit is designed to automatically handle as such if Python's built-in decimal type (and potentially more) values are supplied as chip amounts.
 
@@ -994,7 +994,7 @@ Helper Method/Attribute                                                  Descrip
 Folding Operation
 ^^^^^^^^^^^^^^^^^
 
-This operation (:meth:`pokerkit.state.State.fold`) corresponds to a folding action. It accepts no positional argument. The actor is automatically kept track of by the state. Non-standard folds (i.e., even when there are no outstanding bets or raises) are only allowed in a cash-game mode (typically forbidden in tournaments).
+This operation (:meth:`pokerkit.state.State.fold`) corresponds to a folding action. It accepts no positional argument. The actor is automatically kept track of by the state. Non-standard folds (i.e., even when there are no outstanding bets or raises) are allowed, but a warning is issued. Like in the 2024 WSOP Tournament Rules (Rule 84), such folds are binding.
 
 Checking/Calling Operation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1014,7 +1014,7 @@ This operation (:meth:`pokerkit.state.State.complete_bet_or_raise_to`) correspon
 Showdown Phase
 ^^^^^^^^^^^^^^
 
-In this phase, the players may show or muck their hole cards in an attempt to win the pot. This phase is not performed when all but one player is folded. When there are multiple players in showdown, the winner must show their entire hand to win. Also, the number of runouts can be selected by each player (only for cash-games).
+In this phase, the players may show or muck their hole cards in an attempt to win the pot. This phase is not performed when all but one player is folded. When there are multiple players in showdown, the winner must show their entire hand to win, unless no other live hand remains, in which case the remaining hand is awarded the pot without being shown (2024 WSOP Tournament Rules, Rule 72). Also, the number of runouts can be selected by each player (only for cash-games).
 
 =========================================================== =================================================================
 Helper Method/Attribute                                     Description
@@ -1037,7 +1037,7 @@ Hole Cards Showing/Mucking Operation
 
 This operation (:meth:`pokerkit.state.State.show_or_muck_hole_cards`) corresponds to showing or mucking of one's cards. It accepts one optional positional argument on whether to show or muck. If ``True``, this denotes that the player is showing all his/her hole cards. If ``False``, this denotes that the player is mucking his hand. If some card values are supplied, the caller is saying that the player is showing the supplied cards. This is useful when the hole cards previously dealt were unknown (e.g., ``"????"``). Note that even when known cards are held by the player, the caller can override what cards are shown with this method call. If no argument is supplied, whether or not the player shows or mucks their hand is decided automatically. If they hold a hand that may win a piece of the pot as it ties with or wins over all other shown hands or is in an all-in situation, the player will opt to show. Otherwise, the player will automatically muck.
 
-In tournament mode, no matter what happens, if shown, the shown hole cards must all be known (i.e., contains no question marks). This restriction does not apply in cash-game mode (i.e., not a tournament). For instance, a player may opt to keep their hands (or part of their hole cards) face-down even when all-in and there are community cards still left to come (this is not allowed in tournaments to prevent chip dumping). Or, when a player has a chance to show their hands, they may only want to show part of their hand (again, typically prohibited in tournaments).
+In tournament mode, no matter what happens, if shown, the shown hole cards must all be known (i.e., contains no question marks). This restriction does not apply in cash-game mode (i.e., not a tournament). For instance, a player may opt to keep their hands (or part of their hole cards) face-down even when all-in and there are community cards still left to come (this is not allowed in tournaments to prevent chip dumping). Or, when a player has a chance to show their hands, they may only want to show part of their hand (again, typically prohibited in tournaments). Also, in tournament mode, hands in all-in situations may not be mucked (2024 WSOP Tournament Rules, Rule 70).
 
 In poker games, the showdown order is determined through action. The last bettor/raiser must show first. In practice, it is encouraged for people who know they won for sure to show first. This means that the "correct" showdown order may deviate from the actually practiced showdown order.
 

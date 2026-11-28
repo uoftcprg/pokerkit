@@ -9,7 +9,7 @@ from dataclasses import InitVar, dataclass, field, KW_ONLY
 from enum import StrEnum, unique
 from functools import partial
 from itertools import chain, filterfalse, islice, starmap
-from operator import getitem, gt, sub
+from operator import add, getitem, gt, sub
 from random import shuffle
 from warnings import warn
 
@@ -120,6 +120,13 @@ class Opening(StrEnum):
     HIGH_HAND = 'High hand'
     """The opener is decided by having the highest exposed hand, then
     position.
+    """
+    HIGH_HAND_THEN_HIGH_CARD = 'High hand then high card'
+    """The opener is decided by having the highest exposed hand, then
+    the highest exposed card by rank and suit.
+
+    In seven card stud, a tie for the high hand showing is broken by the
+    high card by suit (2024 WSOP Tournament Rules, Seven Card Stud).
     """
 
 
@@ -282,7 +289,13 @@ class Street:
     min_completion_betting_or_raising_amount: int
     """The minimum completion, betting, or raising amount."""
     max_completion_betting_or_raising_count: int | None
-    """The maximum number of completions, bettings, or raisings."""
+    """The maximum number of completions, bettings, or raisings.
+
+    The posted blinds or straddles, if any, count as the opening bet of
+    the first betting round. For example, ``5`` allows one bet and four
+    raises on each betting round (2024 WSOP Tournament Rules, Rule
+    100.b). If ``None``, the number is unlimited.
+    """
 
     def __post_init__(self) -> None:
         if self.board_dealing_count < 0:
@@ -419,7 +432,8 @@ class Mode(StrEnum):
     stricter as it sets limitations on various operations:
 
     - The number of runouts in all-in situations is always ``1``.
-    - In all-in situations, hole cards must be shown.
+    - In all-in situations, hole cards must be shown (and may not be
+      mucked).
     - When showing hole cards, all hole cards must be shown.
 
     >>> Mode.TOURNAMENT
@@ -2309,12 +2323,23 @@ class State:
 
         return False
 
+    def _get_sole_live_hand_status(self, player_index: int) -> bool:
+        for pot in self.pots:
+            if pot.player_indices == (player_index,):
+                return True
+
+        return False
+
     @property
     def reserved_cards(self) -> Iterator[Card]:
         """Iterate through the reserved cards.
 
         These are either in the burn, muck, or discards and used when
         the deck is empty.
+
+        The discards from the current draw are not reserved, as they are
+        not reshuffled into the deck (2024 WSOP Tournament Rules, Draw
+        Games).
 
         :return: The reserved cards.
         """
@@ -2323,7 +2348,11 @@ class State:
             chain(
                 self.burn_cards,
                 self.mucked_cards,
-                chain.from_iterable(self.discarded_cards),
+                chain.from_iterable(
+                    discarded_cards
+                    for i, discarded_cards in enumerate(self.discarded_cards)
+                    if i != self.street_index
+                ),
             ),
         )
 
@@ -2381,7 +2410,9 @@ class State:
         enough cards left, the deck and the reserve must both be
         considered since the deck will run out amid dealing them and
         will be replenished. Thus, in this scenario, the merger of the
-        deck and reserve are returned.
+        deck and reserve are returned. The discards from the current
+        draw are not part of the reserve and are only returned if the
+        deck and reserve still do not have enough cards.
 
         In general, if any dealing is performed with cards not part of
         the value returned by this method, a warning is issued by
@@ -2408,6 +2439,18 @@ class State:
                 warn('Returning reserved (mucked, etc.) cards as dealable.')
 
             cards += tuple(shuffled(self.reserved_cards))
+
+            if (
+                    (deal_count is None or deal_count > len(cards))
+                    and self.street_index is not None
+            ):
+                # The discards from the current draw are only used as a
+                # last resort.
+                cards += tuple(
+                    shuffled(
+                        filter(None, self.discarded_cards[self.street_index]),
+                    ),
+                )
 
         yield from cards
 
@@ -2461,8 +2504,9 @@ class State:
             self.mucked_cards.clear()
             self.burn_cards.clear()
 
-            for discarded_cards in self.discarded_cards:
-                discarded_cards.clear()
+            for i, discarded_cards in enumerate(self.discarded_cards):
+                if i != self.street_index:
+                    discarded_cards.clear()
 
         for card in cards:
             if card in self.deck_cards:
@@ -4171,7 +4215,9 @@ class State:
     completion_betting_or_raising_count: int = field(default=0, init=False)
     """The number of completions, bettings, or raisings.
 
-    This attribute is incremented with each completion/bet/raises.
+    This attribute is incremented with each completion/bet/raises. The
+    posted blinds or straddles, if any, count as the opening bet of the
+    first betting round.
     """
     acted_player_indices: set[int] = field(default_factory=set, init=False)
     """The indices of players who acted."""
@@ -4262,6 +4308,29 @@ class State:
                     ) for i in self.player_indices
                 ]
                 self.opener_index = entries.index(max_or_none(entries))
+            case Opening.HIGH_HAND_THEN_HIGH_CARD:
+                entries = [
+                    self.__high_hand_opening_lookup.get_entry_or_none(
+                        self.get_up_cards(i),
+                    ) for i in self.player_indices
+                ]
+                max_entry = max_or_none(entries)
+                self.opener_index = max(
+                    (
+                        i for i in self.player_indices
+                        if entries[i] == max_entry
+                    ),
+                    key=lambda i: sorted(
+                        map(
+                            partial(
+                                card_key,
+                                _HighHandOpeningLookup.rank_order,
+                            ),
+                            self.get_up_cards(i),
+                        ),
+                        reverse=True,
+                    ),
+                )
             case _:  # pragma: no cover
                 raise AssertionError
 
@@ -4285,7 +4354,7 @@ class State:
                 self.actor_indices.remove(i)
 
         self.completion_betting_or_raising_amount = 0
-        self.completion_betting_or_raising_count = 0
+        self.completion_betting_or_raising_count = int(any(self.bets))
 
         self.acted_player_indices.clear()
         self.consecutive_short_all_in_amounts.clear()
@@ -4373,12 +4442,7 @@ class State:
         assert player_index is not None
 
         if self.bets[player_index] >= max(self.bets):
-            message = 'There is no reason for this player to fold.'
-
-            if self.mode == Mode.TOURNAMENT:
-                raise ValueError(message)
-            else:
-                warn(message)
+            warn('There is no reason for this player to fold.')
 
     def can_fold(self) -> bool:
         """Return whether theing fold can be done.
@@ -4415,8 +4479,6 @@ class State:
         True
         >>> state.check_or_call()
         CheckingOrCalling(commentary=None, player_index=0, amount=1)
-        >>> state.can_fold()
-        False
         >>> state.complete_bet_or_raise_to(4)
         CompletionBettingOrRaisingTo(commentary=None, player_index=1, amount=4)
         >>> state.fold()
@@ -4441,6 +4503,10 @@ class State:
 
         This mucks the player's cards and signifies that the player
         relinquishes the right to win any of the pots.
+
+        A non-standard fold (i.e., when there is no bet to call) is
+        binding and allowed, but a warning is issued (2024 WSOP
+        Tournament Rules, Rule 84).
 
         The actor can be accessed through
         :attr:`pokerkit.state.State.actor_index`.
@@ -4483,8 +4549,19 @@ class State:
 
         return min(
             self.stacks[player_index],
-            max(self.bets) - self.bets[player_index],
+            self._get_calling_to_amount() - self.bets[player_index],
         )
+
+    def _get_calling_to_amount(self) -> int:
+        amount = max(self.bets)
+
+        if self.completion_status:
+            # Even if the bring-in is all-in for less, the other players
+            # must enter for at least the full bring-in (2024 WSOP
+            # Tournament Rules, Seven Card Stud).
+            amount = max(amount, self.bring_in)
+
+        return amount
 
     def verify_checking_or_calling(self) -> None:
         """Verify the checking or calling.
@@ -4792,8 +4869,11 @@ class State:
         ):
             raise ValueError('Half-bet all-in cannot be raised.')
         elif (
-                self.completion_betting_or_raising_count
-                == self.street.max_completion_betting_or_raising_count
+                self.street.max_completion_betting_or_raising_count is not None
+                and (
+                    self.completion_betting_or_raising_count
+                    >= self.street.max_completion_betting_or_raising_count
+                )
         ):
             raise ValueError(
                 'No more completion, betting, or raising is permitted.',
@@ -4838,7 +4918,7 @@ class State:
             )
         elif (
                 self.stacks[player_index]
-                <= max(self.bets) - self.bets[player_index]
+                <= self._get_calling_to_amount() - self.bets[player_index]
         ):
             raise ValueError(
                 (
@@ -5558,14 +5638,13 @@ class State:
 
         if (
                 self.mode == Mode.TOURNAMENT
-                and status
                 and sum(map(bool, cards)) < len(self.hole_cards[player_index])
         ):
             if self.all_in_status:
                 raise ValueError('The player must show when all-in.')
-            elif self.street is self.streets[-1]:
+            elif status and self.street is self.streets[-1]:
                 raise ValueError('A card is not shown in final showdown.')
-            else:
+            elif status:
                 raise AssertionError
 
         for card, card_status in zip(hole_cards, hole_card_statuses):
@@ -5730,6 +5809,14 @@ class State:
         pot or it is an all-in situation. Otherwise, the hand will be
         mucked.
 
+        In tournaments, the hole cards must be shown in all-in
+        situations (2024 WSOP Tournament Rules, Rule 70).
+
+        If no other live hand remains in a pot the player is eligible
+        for, the hand is not mucked even if it is not shown. Its hole
+        cards stay face down and it is awarded the pot (2024 WSOP
+        Tournament Rules, Rule 72).
+
         If the player index is not specified, it defaults to
         :attr:`pokerkit.state.State.showdown_index`.
 
@@ -5767,7 +5854,8 @@ class State:
         else:
             assert not cards and not hole_cards and not hole_card_statuses
 
-            self._muck_hole_cards(player_index)
+            if not self._get_sole_live_hand_status(player_index):
+                self._muck_hole_cards(player_index)
 
         operation = HoleCardsShowingOrMucking(
             player_index,
@@ -5799,7 +5887,10 @@ class State:
 
             assert self.statuses[i]
 
-            self.hand_killing_statuses[i] = not self.can_win_now(i)
+            self.hand_killing_statuses[i] = not (
+                self.can_win_now(i)
+                or self._get_sole_live_hand_status(i)
+            )
 
         self._update_hand_killing()
 
@@ -6038,6 +6129,10 @@ class State:
         default_factory=list,
         init=False,
     )
+    _split_pots: dict[
+        tuple[int, int],
+        tuple[frozenset[int], int, list[int]],
+    ] = field(default_factory=dict, init=False)
     total_pushed_amount: int = field(default=0, init=False)
     """The total pushed amount."""
 
@@ -6175,6 +6270,47 @@ class State:
 
         return True
 
+    def _get_odd_chip_order(
+            self,
+            player_indices: list[int],
+            hands: tuple[Hand | None, ...],
+    ) -> list[int]:
+        if any(street.opening == Opening.POSITION for street in self.streets):
+            return player_indices
+
+        def key(player_index: int) -> list[tuple[int, Suit]]:
+            hand = hands[player_index]
+
+            if hand is None:
+                return []
+
+            rank_order = hand.lookup.rank_order
+
+            return sorted(
+                (
+                    (rank_order.index(card.rank), card.suit)
+                    for card in hand.cards
+                ),
+                reverse=True,
+            )
+
+        return sorted(player_indices, key=key, reverse=True)
+
+    def _split_amount(
+            self,
+            amount: int,
+            player_indices: list[int],
+    ) -> list[int]:
+        quotient, remainder = self.divmod(amount, len(player_indices))
+        amounts = [0] * self.player_count
+
+        for i in player_indices:
+            amounts[i] = quotient
+
+        amounts[player_indices[0]] += remainder
+
+        return amounts
+
     def push_chips(self, *, commentary: str | None = None) -> ChipsPushing:
         """Push chips.
 
@@ -6197,10 +6333,13 @@ class State:
         assert pot.unraked_amount >= 0
 
         if sum(self.statuses) == 1:
-            assert len(pot.player_indices) == 1
+            assert len(pot.player_indices) <= 1
             assert board_index is None and hand_type_index is None
 
-            self.bets[pot.player_indices[0]] += amount
+            if pot.player_indices:
+                self.bets[pot.player_indices[0]] += amount
+            else:
+                warn('Due to non-standard folds, some chips will be burned.')
         else:
             assert board_index is not None and hand_type_index is not None
             assert 0 <= board_index < self.board_count
@@ -6210,22 +6349,50 @@ class State:
             max_hand = max_or_none(
                 map(partial(getitem, hands), pot.player_indices),
             )
-            player_indices = [
-                i for i in pot.player_indices if hands[i] == max_hand
-            ]
+            player_indices = self._get_odd_chip_order(
+                [i for i in pot.player_indices if hands[i] == max_hand],
+                hands,
+            )
 
             if player_indices:
-                quotient, remainder = self.divmod(amount, len(player_indices))
+                key = pot_index, board_index
+                sub_amounts = self._split_amount(amount, player_indices)
+                total_amount = amount
+                total_sub_amounts = sub_amounts
+
+                if (
+                        key in self._split_pots
+                        and self._split_pots[key][0] == set(player_indices)
+                ):
+                    _, previous_amount, previous_sub_amounts = (
+                        self._split_pots[key]
+                    )
+                    total_amount += previous_amount
+                    even_sub_amounts = list(
+                        map(
+                            sub,
+                            self._split_amount(total_amount, player_indices),
+                            previous_sub_amounts,
+                        ),
+                    )
+
+                    if min(even_sub_amounts) >= 0:
+                        sub_amounts = even_sub_amounts
+
+                    total_sub_amounts = list(
+                        map(add, previous_sub_amounts, sub_amounts),
+                    )
+
+                self._split_pots[key] = (
+                    frozenset(player_indices),
+                    total_amount,
+                    total_sub_amounts,
+                )
 
                 for i in player_indices:
                     assert self.statuses[i]
 
-                    sub_sub_sub_amount = quotient
-
-                    if i == player_indices[0]:
-                        sub_sub_sub_amount += remainder
-
-                    self.bets[i] += sub_sub_sub_amount
+                    self.bets[i] += sub_amounts[i]
             else:
                 warn('Due to non-standard folds, some chips will be burned.')
 
