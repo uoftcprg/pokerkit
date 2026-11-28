@@ -6,24 +6,22 @@ from copy import deepcopy
 from unittest import main, TestCase
 
 from pokerkit.games import (
+    FixedLimitAceToFiveLowballTripleDraw,
+    FixedLimitBadacey,
     FixedLimitBadugi,
     FixedLimitDeuceToSevenLowballTripleDraw,
     FixedLimitOmahaHoldemHighLowSplitEightOrBetter,
-    FixedLimitPokerMixin,
     FixedLimitRazz,
     FixedLimitSevenCardStud,
     FixedLimitSevenCardStudHighLowSplitEightOrBetter,
+    FixedLimitSevenCardStudHighLowSplitRegular,
     FixedLimitTexasHoldem,
+    HeadsUpFixedLimitTexasHoldem,
     NoLimitDeuceToSevenLowballSingleDraw,
-    NoLimitPokerMixin,
+    NoLimitFiveCardSingleDraw,
     NoLimitTexasHoldem,
-    OmahaHoldemMixin,
+    PotLimitBigOHoldemHighLowSplitEightOrBetter,
     PotLimitOmahaHoldem,
-    PotLimitPokerMixin,
-    SevenCardStud,
-    SingleDraw,
-    TripleDraw,
-    UnfixedLimitHoldem,
 )
 from pokerkit.hands import (
     BadugiHand,
@@ -66,60 +64,6 @@ _MANUAL_SHOWDOWN_AUTOMATIONS = (
     Automation.CHIPS_PUSHING,
     Automation.CHIPS_PULLING,
 )
-
-
-class _HeadsUpFixedLimitTexasHoldem(FixedLimitTexasHoldem):
-    """Fixed-limit Texas hold'em with unlimited raises, as played once
-    a tournament is heads-up.
-    """
-
-    max_completion_betting_or_raising_count = None
-
-
-class _PotLimitBigOHoldemHighLowSplitEightOrBetter(
-        PotLimitPokerMixin,
-        OmahaHoldemMixin,
-        UnfixedLimitHoldem,
-):
-    """Pot-limit Big O (five card Omaha hi-lo eight or better)."""
-
-    hand_types = OmahaHoldemHand, OmahaEightOrBetterLowHand
-    hole_dealing_count = 5
-
-
-class _FixedLimitSevenCardStudHighLowSplitRegular(
-        FixedLimitPokerMixin,
-        SevenCardStud,
-):
-    """Fixed-limit seven card stud hi-low regular (no qualifier)."""
-
-    deck = Deck.STANDARD
-    hand_types = StandardHighHand, RegularLowHand
-    low = True
-
-
-class _FixedLimitAceToFiveLowballTripleDraw(FixedLimitPokerMixin, TripleDraw):
-    """Fixed-limit ace-to-five lowball triple draw."""
-
-    deck = Deck.REGULAR
-    hand_types = (RegularLowHand,)
-    hole_dealing_count = 5
-
-
-class _FixedLimitBadacey(FixedLimitPokerMixin, TripleDraw):
-    """Fixed-limit badacey."""
-
-    deck = Deck.REGULAR
-    hand_types = BadugiHand, RegularLowHand
-    hole_dealing_count = 5
-
-
-class _NoLimitFiveCardSingleDraw(NoLimitPokerMixin, SingleDraw):
-    """No-limit five card single draw (high only)."""
-
-    deck = Deck.STANDARD
-    hand_types = (StandardHighHand,)
-    hole_dealing_count = 5
 
 
 def _check_or_call_street(state: State) -> None:
@@ -1338,14 +1282,16 @@ class WSOPTournamentRulesTestCase(TestCase):
 
         self.assertFalse(state.can_complete_bet_or_raise_to())
 
-        state = _HeadsUpFixedLimitTexasHoldem(
+        state = HeadsUpFixedLimitTexasHoldem.create_state(
             _AUTOMATIONS,
             True,
             0,
             (1, 2),
             2,
             4,
-        )(1000, 2)
+            1000,
+            2,
+        )
 
         for _ in range(10):
             state.complete_bet_or_raise_to()
@@ -1880,13 +1826,15 @@ class WSOPTournamentRulesTestCase(TestCase):
         self.assertEqual(state.stacks, [204, 198, 198])
 
     def test_2024_ix_flop_games_5(self) -> None:
-        state = _PotLimitBigOHoldemHighLowSplitEightOrBetter(
+        state = PotLimitBigOHoldemHighLowSplitEightOrBetter.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
             True,
             0,
             (1, 2),
             2,
-        )(200, 3)
+            200,
+            3,
+        )
 
         state.deal_hole('AhAs4c5c7d')
         state.deal_hole('KcKhQcQh9s')
@@ -2210,14 +2158,16 @@ class WSOPTournamentRulesTestCase(TestCase):
         self.assertEqual(state.stacks, [1014, 989, 997])
 
     def test_2024_ix_seven_card_games_3(self) -> None:
-        state = _FixedLimitSevenCardStudHighLowSplitRegular(
+        state = FixedLimitSevenCardStudHighLowSplitRegular.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
             True,
             1,
             2,
             10,
             20,
-        )(1000, 3)
+            1000,
+            3,
+        )
 
         state.deal_hole('AhAdAs')
         state.deal_hole('AcJcKh')
@@ -2474,14 +2424,16 @@ class WSOPTournamentRulesTestCase(TestCase):
             Label.HIGH_CARD,
         )
 
-        state = _FixedLimitAceToFiveLowballTripleDraw(
+        state = FixedLimitAceToFiveLowballTripleDraw.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
             True,
             0,
             (1, 2),
             2,
             4,
-        )(200, 2)
+            200,
+            2,
+        )
 
         state.deal_hole('5h4h3h2hAh')
         state.deal_hole('6c4d3c2sAs')
@@ -2552,14 +2504,16 @@ class WSOPTournamentRulesTestCase(TestCase):
             RegularLowHand('5s4h3d2cAs'),
         )
 
-        state = _FixedLimitBadacey(
+        state = FixedLimitBadacey.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
             True,
             0,
             (1, 2),
             2,
             4,
-        )(200, 3)
+            200,
+            3,
+        )
 
         state.deal_hole('As2h3c4dKs')
         state.deal_hole('Ac2c3s4s5c')
@@ -2606,13 +2560,15 @@ class WSOPTournamentRulesTestCase(TestCase):
         self.assertEqual(state.stacks, [202, 198])
 
     def test_2024_ix_no_limit_single_draw_games_2(self) -> None:
-        state = _NoLimitFiveCardSingleDraw(
+        state = NoLimitFiveCardSingleDraw.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
             True,
             0,
             (1, 2),
             2,
-        )(200, 2)
+            200,
+            2,
+        )
 
         state.deal_hole('AsAdAh2c3d')
         state.deal_hole('KsKdKhKc2s')

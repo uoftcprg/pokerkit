@@ -14,6 +14,26 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 - Added ``pokerkit.state.Opening.HIGH_HAND_THEN_HIGH_CARD`` (a tie for the high hand showing is broken by the high card by suit).
 - Added ``pokerkit.games.SevenCardStud.high_card_tie_breaking_status``.
 - Added unit tests for the 2024 WSOP Tournament Rules.
+- Added pot-limit Omaha hold'em high/low-split eight or better low (PLO8) and Big O.
+
+  - Added ``pokerkit.games.PotLimitOmahaHoldemHighLowSplitEightOrBetter``.
+  - Added ``pokerkit.games.PotLimitBigOHoldemHighLowSplitEightOrBetter``.
+
+- Added bomb pots, where every player posts an ante and the flop is dealt without pre-flop betting. Double-board bomb pots are created with ``starting_board_count=2``.
+
+  - Added ``pokerkit.games.BombPot``.
+  - Added ``pokerkit.games.NoLimitTexasHoldemBombPot``.
+  - Added ``pokerkit.games.PotLimitOmahaHoldemBombPot``.
+  - Added ``pokerkit.games.PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot``.
+  - Added ``pokerkit.games.PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot``.
+
+- Added more variants played in WSOP events.
+
+  - Added ``pokerkit.games.HeadsUpFixedLimitTexasHoldem`` (unlimited raises).
+  - Added ``pokerkit.games.FixedLimitSevenCardStudHighLowSplitRegular``.
+  - Added ``pokerkit.games.FixedLimitAceToFiveLowballTripleDraw``.
+  - Added ``pokerkit.games.FixedLimitBadacey``.
+  - Added ``pokerkit.games.NoLimitFiveCardSingleDraw``.
 
 **Changed**
 

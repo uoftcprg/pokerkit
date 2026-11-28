@@ -622,6 +622,32 @@ class FixedLimitTexasHoldem(FixedLimitPokerMixin, TexasHoldemMixin, Holdem):
         )(raw_starting_stacks, player_count)
 
 
+class HeadsUpFixedLimitTexasHoldem(FixedLimitTexasHoldem):
+    """The class for heads-up fixed-limit Texas hold'em games.
+
+    Unlike in :class:`pokerkit.games.FixedLimitTexasHoldem`, the number
+    of raises is unlimited, as in tournaments that have become heads-up
+    (2024 WSOP Tournament Rules, Rule 100.b).
+
+    >>> state = HeadsUpFixedLimitTexasHoldem.create_state(
+    ...     tuple(Automation),
+    ...     True,
+    ...     0,
+    ...     (1, 2),
+    ...     2,
+    ...     4,
+    ...     1000,
+    ...     2,
+    ... )
+    >>> for _ in range(10):
+    ...     _ = state.complete_bet_or_raise_to()
+    >>> state.can_complete_bet_or_raise_to()
+    True
+    """
+
+    max_completion_betting_or_raising_count = None
+
+
 class NoLimitTexasHoldem(
         NoLimitPokerMixin,
         TexasHoldemMixin,
@@ -1255,6 +1281,617 @@ class FixedLimitOmahaHoldemHighLowSplitEightOrBetter(
         )(raw_starting_stacks, player_count)
 
 
+class PotLimitOmahaHoldemHighLowSplitEightOrBetter(
+        PotLimitPokerMixin,
+        OmahaHoldemMixin,
+        UnfixedLimitHoldem,
+):
+    """The class for pot-limit Omaha hold'em high/low-split eight or
+    better low (PLO8) games.
+    """
+
+    hand_types = (
+        OmahaHoldemHand,
+        OmahaEightOrBetterLowHand,
+    )
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            raw_blinds_or_straddles: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a pot-limit Omaha hold'em high/low-split eight or
+        better low game.
+
+        Below shows an example hand where the high hand and the low
+        hand split the pot.
+
+        >>> state = (
+        ...     PotLimitOmahaHoldemHighLowSplitEightOrBetter.create_state(
+        ...         (
+        ...             Automation.ANTE_POSTING,
+        ...             Automation.BET_COLLECTION,
+        ...             Automation.BLIND_OR_STRADDLE_POSTING,
+        ...             Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+        ...             Automation.HAND_KILLING,
+        ...             Automation.CHIPS_PUSHING,
+        ...             Automation.CHIPS_PULLING,
+        ...         ),
+        ...         True,
+        ...         0,
+        ...         (1, 2),
+        ...         2,
+        ...         200,
+        ...         3,
+        ...     )
+        ... )
+
+        Below shows the pre-flop dealings and actions.
+
+        >>> state.deal_hole('As2s9c9d')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=0, cards=(As, 2s, 9c, 9d),...
+        >>> state.deal_hole('KhKdQhJs')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=1, cards=(Kh, Kd, Qh, Js),...
+        >>> state.deal_hole('7c7s3d4h')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=2, cards=(7c, 7s, 3d, 4h),...
+        >>> state.complete_bet_or_raise_to(7)
+        CompletionBettingOrRaisingTo(commentary=None, player_index=2, amount=7)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=0, amount=6)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=1, amount=5)
+
+        Below shows the dealings of the flop, turn, and river, which
+        are all checked through.
+
+        >>> for cards in ('3c4d8h', 'Kc', 'Ts'):
+        ...     _ = state.burn_card('??')
+        ...     _ = state.deal_board(cards)
+        ...     _ = state.check_or_call()
+        ...     _ = state.check_or_call()
+        ...     _ = state.check_or_call()
+
+        The high hand (three kings) wins the high half of the pot along
+        with the odd chip, and the low hand (eight-four low) wins the
+        low half.
+
+        >>> state.stacks
+        [203, 204, 193]
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param raw_blinds_or_straddles: The "raw" blinds or straddles.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            raw_blinds_or_straddles,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class PotLimitBigOHoldemHighLowSplitEightOrBetter(
+        PotLimitPokerMixin,
+        OmahaHoldemMixin,
+        UnfixedLimitHoldem,
+):
+    """The class for pot-limit Big O hold'em high/low-split eight or
+    better low games.
+
+    Big O follows the rules of Omaha hold'em high/low-split eight or
+    better low, but each player is dealt five hole cards (2024 WSOP
+    Tournament Rules, Omaha "Big O" Hi/Low 8 or Better).
+    """
+
+    hand_types = (
+        OmahaHoldemHand,
+        OmahaEightOrBetterLowHand,
+    )
+    hole_dealing_count = 5
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            raw_blinds_or_straddles: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a pot-limit Big O hold'em high/low-split eight or
+        better low game.
+
+        Below shows an example hand where the high hand and the low
+        hand split the pot.
+
+        >>> state = PotLimitBigOHoldemHighLowSplitEightOrBetter.create_state(
+        ...     (
+        ...         Automation.ANTE_POSTING,
+        ...         Automation.BET_COLLECTION,
+        ...         Automation.BLIND_OR_STRADDLE_POSTING,
+        ...         Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+        ...         Automation.HAND_KILLING,
+        ...         Automation.CHIPS_PUSHING,
+        ...         Automation.CHIPS_PULLING,
+        ...     ),
+        ...     True,
+        ...     0,
+        ...     (1, 2),
+        ...     2,
+        ...     200,
+        ...     3,
+        ... )
+
+        Below shows the pre-flop dealings and actions.
+
+        >>> state.deal_hole('As2sJc9c9d')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=0, cards=(As, 2s, Jc, 9c...
+        >>> state.deal_hole('KhKdQhJsTd')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=1, cards=(Kh, Kd, Qh, Js...
+        >>> state.deal_hole('7c7s3d4h5h')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=2, cards=(7c, 7s, 3d, 4h...
+        >>> state.complete_bet_or_raise_to(7)
+        CompletionBettingOrRaisingTo(commentary=None, player_index=2, amount=7)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=0, amount=6)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=1, amount=5)
+
+        Below shows the dealings of the flop, turn, and river, which
+        are all checked through.
+
+        >>> for cards in ('3c4d8h', 'Kc', 'Ts'):
+        ...     _ = state.burn_card('??')
+        ...     _ = state.deal_board(cards)
+        ...     _ = state.check_or_call()
+        ...     _ = state.check_or_call()
+        ...     _ = state.check_or_call()
+
+        As in any Omaha hold'em game, exactly two hole cards must be
+        used. The high hand (three kings) wins the high half of the pot
+        along with the odd chip, and the low hand (eight-four low) wins
+        the low half.
+
+        >>> state.get_hand(0, 0, 1)
+        As2s3c4d8h
+        >>> state.stacks
+        [203, 204, 193]
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param raw_blinds_or_straddles: The "raw" blinds or straddles.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            raw_blinds_or_straddles,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class BombPot(Poker, ABC):
+    """The abstract base class for bomb pot games.
+
+    In a bomb pot, every player posts an ante (i.e., the "bomb") and
+    there are no blinds. The flop is dealt right after the hole cards
+    without any pre-flop betting, and the betting begins on the flop
+    with the player left of the button. The minimum bet is used for
+    every betting round.
+
+    For double-board bomb pots, the starting board count should be set
+    to ``2``. Then, after a card is burned, a flop is dealt for each
+    board, and the pots are split between the boards.
+
+    :param automations: The automations.
+    :param ante_trimming_status: The ante trimming status.
+    :param raw_antes: The "raw" antes.
+    :param min_bet: The min bet.
+    :param mode: The mode.
+    :param starting_board_count: The starting board count.
+    :param divmod: The divmod function.
+    :param rake: The rake function.
+    """
+
+    hole_dealing_count: ClassVar[int]
+    """The number of hole dealings."""
+    max_completion_betting_or_raising_count: ClassVar[int | None]
+    """The maximum number of completions, bettings, or raisings."""
+
+    def __init__(
+            self,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            min_bet: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> None:
+        super().__init__(
+            automations,
+            (
+                Street(
+                    True,
+                    (False,) * self.hole_dealing_count,
+                    3,
+                    False,
+                    Opening.POSITION,
+                    min_bet,
+                    self.max_completion_betting_or_raising_count,
+                ),
+                Street(
+                    True,
+                    (),
+                    1,
+                    False,
+                    Opening.POSITION,
+                    min_bet,
+                    self.max_completion_betting_or_raising_count,
+                ),
+                Street(
+                    True,
+                    (),
+                    1,
+                    False,
+                    Opening.POSITION,
+                    min_bet,
+                    self.max_completion_betting_or_raising_count,
+                ),
+            ),
+            ante_trimming_status,
+            raw_antes,
+            0,
+            0,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )
+
+
+class NoLimitTexasHoldemBombPot(
+        NoLimitPokerMixin,
+        TexasHoldemMixin,
+        BombPot,
+):
+    """The class for no-limit Texas hold'em bomb pots."""
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a no-limit Texas hold'em bomb pot.
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class PotLimitOmahaHoldemBombPot(
+        PotLimitPokerMixin,
+        OmahaHoldemMixin,
+        BombPot,
+):
+    """The class for pot-limit Omaha hold'em bomb pots."""
+
+    hand_types = (OmahaHoldemHand,)
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a pot-limit Omaha hold'em bomb pot.
+
+        Below shows an example double-board bomb pot where each player
+        posts ``10`` as the bomb.
+
+        >>> state = PotLimitOmahaHoldemBombPot.create_state(
+        ...     (
+        ...         Automation.ANTE_POSTING,
+        ...         Automation.BET_COLLECTION,
+        ...         Automation.BLIND_OR_STRADDLE_POSTING,
+        ...         Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+        ...         Automation.HAND_KILLING,
+        ...         Automation.CHIPS_PUSHING,
+        ...         Automation.CHIPS_PULLING,
+        ...     ),
+        ...     True,
+        ...     10,
+        ...     2,
+        ...     200,
+        ...     3,
+        ...     mode=Mode.CASH_GAME,
+        ...     starting_board_count=2,
+        ... )
+
+        Below shows the hole dealings, which are not followed by any
+        betting.
+
+        >>> state.deal_hole('AhKhQdJd')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=0, cards=(Ah, Kh, Qd, Jd),...
+        >>> state.deal_hole('8s8c7s6s')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=1, cards=(8s, 8c, 7s, 6s),...
+        >>> state.deal_hole('AcAd3c2d')  # doctest: +ELLIPSIS
+        HoleDealing(commentary=None, player_index=2, cards=(Ac, Ad, 3c, 2d),...
+        >>> state.can_complete_bet_or_raise_to()
+        False
+
+        Below shows the flop dealings (one flop for each board) and
+        actions.
+
+        >>> state.burn_card('??')
+        CardBurning(commentary=None, card=??)
+        >>> state.deal_board('Th9h2s')
+        BoardDealing(commentary=None, cards=(Th, 9h, 2s))
+        >>> state.deal_board('8d5c4c')
+        BoardDealing(commentary=None, cards=(8d, 5c, 4c))
+        >>> state.total_pot_amount
+        30
+        >>> state.complete_bet_or_raise_to(30)  # doctest: +ELLIPSIS
+        CompletionBettingOrRaisingTo(commentary=None, player_index=0, amount...
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=1, amount=30)
+        >>> state.fold()
+        Folding(commentary=None, player_index=2)
+
+        Below shows the turn dealings and actions.
+
+        >>> state.burn_card('??')
+        CardBurning(commentary=None, card=??)
+        >>> state.deal_board('Jh')
+        BoardDealing(commentary=None, cards=(Jh,))
+        >>> state.deal_board('Ks')
+        BoardDealing(commentary=None, cards=(Ks,))
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=0, amount=0)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=1, amount=0)
+
+        Below shows the river dealings and actions.
+
+        >>> state.burn_card('??')
+        CardBurning(commentary=None, card=??)
+        >>> state.deal_board('Qh')
+        BoardDealing(commentary=None, cards=(Qh,))
+        >>> state.deal_board('2h')
+        BoardDealing(commentary=None, cards=(2h,))
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=0, amount=0)
+        >>> state.check_or_call()
+        CheckingOrCalling(commentary=None, player_index=1, amount=0)
+
+        The royal flush wins the first board, and the three eights win
+        the second board.
+
+        >>> state.stacks
+        [205, 205, 190]
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot(
+        PotLimitPokerMixin,
+        OmahaHoldemMixin,
+        BombPot,
+):
+    """The class for pot-limit Omaha hold'em high/low-split eight or
+    better low (PLO8) bomb pots.
+    """
+
+    hand_types = (
+        OmahaHoldemHand,
+        OmahaEightOrBetterLowHand,
+    )
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a pot-limit Omaha hold'em high/low-split eight or
+        better low bomb pot.
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot(
+        PotLimitPokerMixin,
+        OmahaHoldemMixin,
+        BombPot,
+):
+    """The class for pot-limit Big O hold'em high/low-split eight or
+    better low bomb pots.
+    """
+
+    hand_types = (
+        OmahaHoldemHand,
+        OmahaEightOrBetterLowHand,
+    )
+    hole_dealing_count = 5
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a pot-limit Big O hold'em high/low-split eight or
+        better low bomb pot.
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
 class SevenCardStud(Poker, ABC):
     """The abstract base class for seven card stud games.
 
@@ -1452,6 +2089,75 @@ class FixedLimitSevenCardStudHighLowSplitEightOrBetter(
     ) -> State:
         """Create a fixed-limit seven card stud high/low-split eight or
         better low game.
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param bring_in: The bring-in.
+        :param small_bet: The small bet.
+        :param big_bet: The big bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            bring_in,
+            small_bet,
+            big_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class FixedLimitSevenCardStudHighLowSplitRegular(
+        FixedLimitPokerMixin,
+        SevenCardStud,
+):
+    """The class for fixed-limit seven card stud high/low-split regular
+    games.
+
+    The rules of seven card stud high/low-split eight or better apply,
+    but there is no qualifier for low. The high card by suit (with the
+    king of spades being the highest) brings in, and the low hand
+    showing acts first on later betting rounds (2024 WSOP Tournament
+    Rules, Seven Card Stud Hi/Low Regular).
+    """
+
+    deck = Deck.STANDARD
+    hand_types = (
+        StandardHighHand,
+        RegularLowHand,
+    )
+    low = True
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            bring_in: int,
+            small_bet: int,
+            big_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a fixed-limit seven card stud high/low-split regular
+        game.
 
         :param automations: The automations.
         :param ante_trimming_status: The ante trimming status.
@@ -1744,6 +2450,61 @@ class NoLimitDeuceToSevenLowballSingleDraw(
         )(raw_starting_stacks, player_count)
 
 
+class NoLimitFiveCardSingleDraw(NoLimitPokerMixin, SingleDraw):
+    """The class for no-limit five card single draw games.
+
+    The highest five-card poker hand wins (2024 WSOP Tournament Rules, 5
+    Card No-Limit Single Draw High Only).
+    """
+
+    deck = Deck.STANDARD
+    hand_types = (StandardHighHand,)
+    hole_dealing_count = 5
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            raw_blinds_or_straddles: ValuesLike,
+            min_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a no-limit five card single draw game.
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param raw_blinds_or_straddles: The "raw" blinds or straddles.
+        :param min_bet: The min bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            raw_blinds_or_straddles,
+            min_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
 class FixedLimitDeuceToSevenLowballTripleDraw(
         FixedLimitPokerMixin,
         DeuceToSevenLowballMixin,
@@ -1869,6 +2630,65 @@ class FixedLimitDeuceToSevenLowballTripleDraw(
 
         >>> state.stacks
         [0, 4190000, 5910000, 12095000]
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param raw_blinds_or_straddles: The "raw" blinds or straddles.
+        :param small_bet: The small bet.
+        :param big_bet: The big bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            raw_blinds_or_straddles,
+            small_bet,
+            big_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class FixedLimitAceToFiveLowballTripleDraw(FixedLimitPokerMixin, TripleDraw):
+    """The class for fixed-limit ace-to-five lowball triple draw games.
+
+    The best hand is 5-4-3-2-A, as aces are low and straights and
+    flushes do not count against the hand (2024 WSOP Tournament Rules,
+    Limit Triple Draw Games).
+    """
+
+    deck = Deck.REGULAR
+    hand_types = (RegularLowHand,)
+    hole_dealing_count = 5
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            raw_blinds_or_straddles: ValuesLike,
+            small_bet: int,
+            big_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a fixed-limit ace-to-five lowball triple draw game.
 
         :param automations: The automations.
         :param ante_trimming_status: The ante trimming status.
@@ -2054,6 +2874,68 @@ class FixedLimitBadugi(FixedLimitPokerMixin, TripleDraw):
         [inf, inf, inf, inf]
         >>> state.payoffs
         [-4, 20, 0, -16]
+
+        :param automations: The automations.
+        :param ante_trimming_status: The ante trimming status.
+        :param raw_antes: The "raw" antes.
+        :param raw_blinds_or_straddles: The "raw" blinds or straddles.
+        :param small_bet: The small bet.
+        :param big_bet: The big bet.
+        :param raw_starting_stacks: The "raw" starting stacks.
+        :param player_count: The number of players.
+        :param starting_board_count: The starting board count.
+        :param mode: The mode.
+        :param divmod: The divmod function.
+        :param rake: The rake function.
+        :return: The created state.
+        """
+        return cls(
+            automations,
+            ante_trimming_status,
+            raw_antes,
+            raw_blinds_or_straddles,
+            small_bet,
+            big_bet,
+            mode=mode,
+            starting_board_count=starting_board_count,
+            divmod=divmod,
+            rake=rake,
+        )(raw_starting_stacks, player_count)
+
+
+class FixedLimitBadacey(FixedLimitPokerMixin, TripleDraw):
+    """The class for fixed-limit badacey games.
+
+    The pot is split between the best badugi hand and the best
+    ace-to-five lowball hand (2024 WSOP Tournament Rules, Lowball
+    Hybrids).
+    """
+
+    deck = Deck.REGULAR
+    hand_types = (
+        BadugiHand,
+        RegularLowHand,
+    )
+    hole_dealing_count = 5
+
+    @classmethod
+    def create_state(
+            cls,
+            automations: tuple[Automation, ...],
+            ante_trimming_status: bool,
+            raw_antes: ValuesLike,
+            raw_blinds_or_straddles: ValuesLike,
+            small_bet: int,
+            big_bet: int,
+            raw_starting_stacks: ValuesLike,
+            player_count: int,
+            *,
+            mode: Mode = Mode.TOURNAMENT,
+            starting_board_count: int = 1,
+            divmod: Callable[[int, int], tuple[int, int]] = divmod,
+            rake: Callable[[int, State], tuple[int, int]] = rake,
+    ) -> State:
+        """Create a fixed-limit badacey game.
 
         :param automations: The automations.
         :param ante_trimming_status: The ante trimming status.

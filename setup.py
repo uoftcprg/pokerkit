@@ -4,7 +4,7 @@ from setuptools import find_packages, setup
 
 setup(
     name='pokerkit',
-    version='0.7.8',
+    version='0.7.9.dev0',
     description=(
         'An open-source Python library for poker game simulations, hand'
         ' evaluations, and statistical analysis'

@@ -17,25 +17,38 @@ Pre-Defined Games
 
 PokerKit offers virtually unlimited poker variants to be played. However, defining poker variants can be quite an overwhelming task for a new user due the sheer number and complexities of the state parameters. Therefore, PokerKit offers pre-defined poker variants where the user can just supply a more intuitive subset of arguments such as antes, blinds, starting stacks, et cetera, which are as follows:
 
-============================================================ ========================================================================
-Variant                                                      Class
-============================================================ ========================================================================
-Fixed-limit badugi                                           :class:`pokerkit.games.FixedLimitBadugi`
-Fixed-limit deuce-to-seven lowball triple draw               :class:`pokerkit.games.FixedLimitDeuceToSevenLowballTripleDraw`
-Fixed-limit Omaha hold'em hi-low split-eight or better low   :class:`pokerkit.games.FixedLimitOmahaHoldemHighLowSplitEightOrBetter`
-Fixed-limit razz                                             :class:`pokerkit.games.FixedLimitRazz`
-Fixed-limit seven card stud                                  :class:`pokerkit.games.FixedLimitSevenCardStud`
-Fixed-limit seven card stud hi-low split-eight or better low :class:`pokerkit.games.FixedLimitSevenCardStudHighLowSplitEightOrBetter`
-Fixed-limit Texas hold'em                                    :class:`pokerkit.games.FixedLimitTexasHoldem`
-No-limit deuce-to-seven single draw                          :class:`pokerkit.games.NoLimitDeuceToSevenLowballSingleDraw`
-No-limit royal hold'em                                       :class:`pokerkit.games.NoLimitRoyalHoldem`
-No-limit short-deck hold'em                                  :class:`pokerkit.games.NoLimitShortDeckHoldem`
-No-limit Texas hold'em                                       :class:`pokerkit.games.NoLimitTexasHoldem`
-Pot-limit Omaha hold'em                                      :class:`pokerkit.games.PotLimitOmahaHoldem`
-Kuhn poker                                                   :class:`pokerkit.games.KuhnPoker`
-Rhode Island hold'em                                         :class:`pokerkit.games.RhodeIslandHoldem`
-Royal Rhode Island hold'em                                   :class:`pokerkit.games.RoyalRhodeIslandHoldem`
-============================================================ ========================================================================
+================================================================= ===========================================================================
+Variant                                                           Class
+================================================================= ===========================================================================
+Fixed-limit ace-to-five lowball triple draw                       :class:`pokerkit.games.FixedLimitAceToFiveLowballTripleDraw`
+Fixed-limit badacey                                               :class:`pokerkit.games.FixedLimitBadacey`
+Fixed-limit badugi                                                :class:`pokerkit.games.FixedLimitBadugi`
+Fixed-limit deuce-to-seven lowball triple draw                    :class:`pokerkit.games.FixedLimitDeuceToSevenLowballTripleDraw`
+Fixed-limit Omaha hold'em hi-low split-eight or better low        :class:`pokerkit.games.FixedLimitOmahaHoldemHighLowSplitEightOrBetter`
+Fixed-limit razz                                                  :class:`pokerkit.games.FixedLimitRazz`
+Fixed-limit seven card stud                                       :class:`pokerkit.games.FixedLimitSevenCardStud`
+Fixed-limit seven card stud hi-low split regular                  :class:`pokerkit.games.FixedLimitSevenCardStudHighLowSplitRegular`
+Fixed-limit seven card stud hi-low split-eight or better low      :class:`pokerkit.games.FixedLimitSevenCardStudHighLowSplitEightOrBetter`
+Fixed-limit Texas hold'em                                         :class:`pokerkit.games.FixedLimitTexasHoldem`
+Heads-up fixed-limit Texas hold'em                                :class:`pokerkit.games.HeadsUpFixedLimitTexasHoldem`
+No-limit deuce-to-seven single draw                               :class:`pokerkit.games.NoLimitDeuceToSevenLowballSingleDraw`
+No-limit five card single draw                                    :class:`pokerkit.games.NoLimitFiveCardSingleDraw`
+No-limit royal hold'em                                            :class:`pokerkit.games.NoLimitRoyalHoldem`
+No-limit short-deck hold'em                                       :class:`pokerkit.games.NoLimitShortDeckHoldem`
+No-limit Texas hold'em                                            :class:`pokerkit.games.NoLimitTexasHoldem`
+No-limit Texas hold'em bomb pot                                   :class:`pokerkit.games.NoLimitTexasHoldemBombPot`
+Pot-limit Big O hold'em hi-low split-eight or better low          :class:`pokerkit.games.PotLimitBigOHoldemHighLowSplitEightOrBetter`
+Pot-limit Big O hold'em hi-low split-eight or better low bomb pot :class:`pokerkit.games.PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot`
+Pot-limit Omaha hold'em                                           :class:`pokerkit.games.PotLimitOmahaHoldem`
+Pot-limit Omaha hold'em bomb pot                                  :class:`pokerkit.games.PotLimitOmahaHoldemBombPot`
+Pot-limit Omaha hold'em hi-low split-eight or better low          :class:`pokerkit.games.PotLimitOmahaHoldemHighLowSplitEightOrBetter`
+Pot-limit Omaha hold'em hi-low split-eight or better low bomb pot :class:`pokerkit.games.PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot`
+Kuhn poker                                                        :class:`pokerkit.games.KuhnPoker`
+Rhode Island hold'em                                              :class:`pokerkit.games.RhodeIslandHoldem`
+Royal Rhode Island hold'em                                        :class:`pokerkit.games.RoyalRhodeIslandHoldem`
+================================================================= ===========================================================================
+
+In bomb pots (:class:`pokerkit.games.BombPot`), every player posts an ante (the "bomb"), there are no blinds, and the flop is dealt without a pre-flop betting round. Double-board bomb pots can be played by supplying ``starting_board_count=2``, in which case a flop is dealt for each board and the pots are split between the boards.
 
 These pre-defined games can be created as shown below:
 
