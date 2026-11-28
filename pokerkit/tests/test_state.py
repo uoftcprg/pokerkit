@@ -1869,6 +1869,54 @@ class StateTestCase(TestCase):
         self.assertEqual(state.checking_or_calling_amount, 50)
         self.assertFalse(state.can_complete_bet_or_raise_to(300))
 
+    def test_all_in_showdown_muck(self) -> None:
+        for order in ((1, 2), (2, 1)):
+            state = NoLimitTexasHoldem.create_state(
+                (
+                    Automation.ANTE_POSTING,
+                    Automation.BET_COLLECTION,
+                    Automation.BLIND_OR_STRADDLE_POSTING,
+                    Automation.RUNOUT_COUNT_SELECTION,
+                    Automation.HAND_KILLING,
+                    Automation.CHIPS_PUSHING,
+                    Automation.CHIPS_PULLING,
+                ),
+                True,
+                0,
+                (1, 2),
+                2,
+                (100, 30, 200),
+                3,
+                mode=Mode.CASH_GAME,
+            )
+
+            state.deal_hole('AcKc')
+            state.deal_hole('QcJc')
+            state.deal_hole('Tc9c')
+
+            state.complete_bet_or_raise_to(50)
+            state.check_or_call()
+            state.check_or_call()
+            state.burn_card('??')
+            state.deal_board('AsKsQs')
+            state.check_or_call()
+            state.complete_bet_or_raise_to(20)
+            state.fold()
+
+            for i in order:
+                state.show_or_muck_hole_cards(i == 2, i)
+
+            self.assertTrue(state.can_burn_card())
+            state.burn_card('??')
+            self.assertTrue(state.can_deal_board())
+            state.deal_board('2c')
+            self.assertTrue(state.can_burn_card())
+            state.burn_card('??')
+            self.assertTrue(state.can_deal_board())
+            state.deal_board('3d')
+            self.assertFalse(state.status)
+            self.assertEqual(state.stacks, [50, 0, 280])
+
     def test_half_bet_all_in(self) -> None:
         state = FixedLimitTexasHoldem.create_state(
             tuple(Automation),

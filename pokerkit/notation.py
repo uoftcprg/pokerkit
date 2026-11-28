@@ -1931,10 +1931,11 @@ class FullTiltPokerParser(REParser):
         'winnings': (
             compile(
                 (
-                    r'Seat'
+                    r'^Seat'
                     r' \d+:'
-                    r' (?P<player>.+)'
-                    r' collected'
+                    r' (?P<player>.+?)'
+                    r'( \((button|small blind|big blind)\))*'
+                    r' (collected|showed \[[^\]]*\] and won)'
                     r' \(\D?(?P<winnings>[0-9.,]+)\)'
                 ),
             ),
@@ -2081,7 +2082,7 @@ class IPokerNetworkParser(REParser):
             compile(
                 (
                     r'<player\b'
-                    r'.*\bname="(?P<player>.+)"'
+                    r'.*\bname="(?P<player>.+?)"'
                     r'.*\bwin="\D?(?P<winnings>[0-9.,]+)"'
                     r'.*/>'
                 ),
@@ -2545,12 +2546,12 @@ class PokerStarsParser(REParser):
         'winnings': (
             compile(
                 (
-                    r'(Seat'
-                    r' \d+:)?'
-                    r' (?P<player>.+)'
-                    r' collected'
-                    r' \(?\D?(?P<winnings>[0-9.,]+)\)?'
-                    r'( from pot)?'
+                    r'^Seat'
+                    r' \d+:'
+                    r' (?P<player>.+?)'
+                    r'( \((button|small blind|big blind)\))*'
+                    r' (collected|showed \[[^\]]*\] and won)'
+                    r' \(\D?(?P<winnings>[0-9.,]+)\)'
                 ),
             ),
             None,

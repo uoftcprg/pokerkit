@@ -50,6 +50,9 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 **Bugfixes**
 
 - Burn the chips (with a warning) instead of raising an ``AssertionError`` when every player eligible for a side pot has folded.
+- Fix an ``AssertionError`` when a player mucks at an all-in showdown held before the runout and only one live hand remains. The rest of the board is dealt as usual.
+- Fix ``pokerkit.notation.HandHistory.from_ipoker_network()`` parsing the winnings of every player as ``0``.
+- Fix ``pokerkit.notation.HandHistory.from_pokerstars()`` and ``pokerkit.notation.HandHistory.from_full_tilt_poker()`` parsing the winnings of winners in the blinds or on the button, and of every winner at a showdown, as ``0``.
 
 Version 0.7.8 (November 20, 2026)
 ---------------------------------

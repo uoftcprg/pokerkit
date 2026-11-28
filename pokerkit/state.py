@@ -2543,7 +2543,8 @@ class State:
             if self.statuses[i]:
                 effective_stacks.append(self.bets[i] + self.stacks[i])
 
-        assert len(effective_stacks) > 1
+        if len(effective_stacks) < 2:
+            return 0
 
         effective_stacks.sort()
 
@@ -3212,7 +3213,11 @@ class State:
             self.street_index = self.street_return_index - 1
             self.street_return_count -= 1
 
-        if sum(self.statuses) == 1:
+        if sum(self.statuses) == 1 and not (
+                self.all_in_status
+                and self.runout_count_selection_flag
+                and self.street is not self.streets[-1]
+        ):
             self.folded_status = True
 
             self._begin_chips_pushing()
