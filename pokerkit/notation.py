@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from collections import defaultdict, deque
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field, fields, KW_ONLY
+from dataclasses import asdict, dataclass, field, fields, KW_ONLY, replace
 from decimal import Decimal
 from functools import partial
 from math import inf
@@ -51,11 +51,18 @@ from pokerkit.games import (
     FixedLimitSevenCardStud,
     FixedLimitSevenCardStudHighLowSplitEightOrBetter,
     FixedLimitTexasHoldem,
+    HeadsUpFixedLimitTexasHoldem,
     NoLimitDeuceToSevenLowballSingleDraw,
     NoLimitShortDeckHoldem,
     NoLimitTexasHoldem,
+    NoLimitTexasHoldemBombPot,
     Poker,
+    PotLimitBigOHoldemHighLowSplitEightOrBetter,
+    PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot,
     PotLimitOmahaHoldem,
+    PotLimitOmahaHoldemBombPot,
+    PotLimitOmahaHoldemHighLowSplitEightOrBetter,
+    PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot,
 )
 from pokerkit.utilities import (
     Card,
@@ -78,6 +85,28 @@ class HandHistory(Iterable[State]):
     :param ante_trimming_status: The ante trimming status. For more
                                  information, please refer to
                                  :attr:`pokerkit.notation.HandHistory.ante_trimming_status`.
+    :param starting_board_count: The starting board count. For more
+                                 information, please refer to
+                                 :attr:`pokerkit.notation.HandHistory.starting_board_count`.
+    :param max_completion_betting_or_raising_count: The maximum number
+                                                    of completions,
+                                                    bettings, or
+                                                    raisings. For more
+                                                    information, please
+                                                    refer to
+                                                    :attr:`pokerkit.notation.HandHistory.max_completion_betting_or_raising_count`.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status. For more information,
+                                         please refer to
+                                         :attr:`pokerkit.notation.HandHistory.open_pair_big_betting_status`.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status. For more information,
+                                          please refer to
+                                          :attr:`pokerkit.notation.HandHistory.full_blind_or_straddle_status`.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status. For more information,
+                                         please refer to
+                                         :attr:`pokerkit.notation.HandHistory.pot_limit_overbetting_status`.
     :param antes: The antes. For more information, please refer to
                   :attr:`pokerkit.notation.HandHistory.antes`.
     :param blinds_or_straddles: The blinds or straddles. For more
@@ -177,6 +206,12 @@ class HandHistory(Iterable[State]):
         'NS': NoLimitShortDeckHoldem,
         'PO': PotLimitOmahaHoldem,
         'FO/8': FixedLimitOmahaHoldemHighLowSplitEightOrBetter,
+        'PO/8': PotLimitOmahaHoldemHighLowSplitEightOrBetter,
+        'P5O/8': PotLimitBigOHoldemHighLowSplitEightOrBetter,
+        'NTBP': NoLimitTexasHoldemBombPot,
+        'POBP': PotLimitOmahaHoldemBombPot,
+        'POBP/8': PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot,
+        'P5OBP/8': PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot,
         'F7S': FixedLimitSevenCardStud,
         'F7S/8': FixedLimitSevenCardStudHighLowSplitEightOrBetter,
         'FR': FixedLimitRazz,
@@ -187,8 +222,14 @@ class HandHistory(Iterable[State]):
     """The game codes and the corresponding game types."""
     variants: ClassVar[dict[type[Poker], str]] = dict(
         zip(game_types.values(), game_types.keys()),
-    )
-    """The game types and the corresponding game codes."""
+    ) | {HeadsUpFixedLimitTexasHoldem: 'FT'}
+    """The game types and the corresponding game codes.
+
+    Heads-up fixed-limit Texas hold'em is written as ``FT`` with no
+    maximum number of completions, bettings, or raisings (i.e.,
+    :attr:`pokerkit.notation.HandHistory.max_completion_betting_or_raising_count`
+    of ``inf``).
+    """
     required_field_names: ClassVar[dict[str, tuple[str, ...]]] = {
         'FT': (
             'variant',
@@ -219,6 +260,50 @@ class HandHistory(Iterable[State]):
             'variant',
             'antes',
             'blinds_or_straddles',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'PO/8': (
+            'variant',
+            'antes',
+            'blinds_or_straddles',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'P5O/8': (
+            'variant',
+            'antes',
+            'blinds_or_straddles',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'NTBP': (
+            'variant',
+            'antes',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'POBP': (
+            'variant',
+            'antes',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'POBP/8': (
+            'variant',
+            'antes',
+            'min_bet',
+            'starting_stacks',
+            'actions',
+        ),
+        'P5OBP/8': (
+            'variant',
+            'antes',
             'min_bet',
             'starting_stacks',
             'actions',
@@ -313,10 +398,21 @@ class HandHistory(Iterable[State]):
         'currency',
         'currency_symbol',
         'ante_trimming_status',
+        'starting_board_count',
+        'max_completion_betting_or_raising_count',
+        'open_pair_big_betting_status',
+        'full_blind_or_straddle_status',
+        'pot_limit_overbetting_status',
         'time_limit',
         'time_banks',
     )
     """The optional field names."""
+    rule_field_names: ClassVar[tuple[str, ...]] = (
+        'open_pair_big_betting_status',
+        'full_blind_or_straddle_status',
+        'pot_limit_overbetting_status',
+    )
+    """The optional field names of the opt-in betting rules."""
     ACPC_PROTOCOL_VARIANTS: ClassVar[set[str]] = {'FT', 'NT'}
     """The variant codes supported by the ACPC protocol."""
     PLURIBUS_PROTOCOL_VARIANTS: ClassVar[set[str]] = {'NT'}
@@ -326,6 +422,38 @@ class HandHistory(Iterable[State]):
     """The variant name."""
     ante_trimming_status: bool = False
     """The ante trimming status."""
+    starting_board_count: int | None = None
+    """The starting board count (``None`` for one board).
+
+    In multi-board games (e.g. double-board bomb pots), each board
+    dealing action deals to one board, in order.
+    """
+    max_completion_betting_or_raising_count: int | float | None = None
+    """The maximum number of completions, bettings, or raisings on each
+    street (``None`` for the variant's, ``inf`` for no maximum).
+
+    For example, it is ``inf`` once a fixed-limit tournament is heads-up
+    (2024 WSOP Tournament Rule 100.b). For more details, please refer to
+    :attr:`pokerkit.state.Street.max_completion_betting_or_raising_count`.
+    """
+    open_pair_big_betting_status: bool | None = None
+    """The open pair big betting status (``None`` for ``False``).
+
+    For more details, please refer to
+    :attr:`pokerkit.state.State.open_pair_big_betting_status`.
+    """
+    full_blind_or_straddle_status: bool | None = None
+    """The full blind or straddle status (``None`` for ``False``).
+
+    For more details, please refer to
+    :attr:`pokerkit.state.State.full_blind_or_straddle_status`.
+    """
+    pot_limit_overbetting_status: bool | None = None
+    """The pot-limit overbetting status (``None`` for ``False``).
+
+    For more details, please refer to
+    :attr:`pokerkit.state.State.pot_limit_overbetting_status`.
+    """
     antes: list[int]
     """The antes."""
     blinds_or_straddles: list[int] | None = None
@@ -575,6 +703,9 @@ class HandHistory(Iterable[State]):
             ):
                 append_dealing_actions()
             if isinstance(operation, BoardDealing):
+                if state.board_count > 1:  # one action per board
+                    append_dealing_actions()
+
                 board_cards.extend(operation.cards)
 
                 action = None
@@ -618,6 +749,27 @@ class HandHistory(Iterable[State]):
         kwargs.setdefault('variant', variant)
         kwargs.setdefault('actions', actions)
         kwargs.setdefault('starting_stacks', list(state.starting_stacks))
+
+        if state.starting_board_count != 1:
+            kwargs.setdefault(
+                'starting_board_count',
+                state.starting_board_count,
+            )
+
+        count = state.streets[0].max_completion_betting_or_raising_count
+
+        if count != getattr(
+                cls.game_types[variant],
+                'max_completion_betting_or_raising_count',
+        ):
+            kwargs.setdefault(
+                'max_completion_betting_or_raising_count',
+                inf if count is None else count,
+            )
+
+        for name in cls.rule_field_names:
+            if getattr(state, name):
+                kwargs.setdefault(name, True)
 
         field_names = {field.name for field in fields(cls)}
 
@@ -929,6 +1081,13 @@ class HandHistory(Iterable[State]):
             'ante_trimming_status': self.ante_trimming_status,
         }
 
+        if self.starting_board_count is not None:
+            kwargs['starting_board_count'] = self.starting_board_count
+
+        for name in self.rule_field_names:
+            if getattr(self, name) is not None:
+                kwargs[name] = getattr(self, name)
+
         for name in self.required_field_names[self.variant]:
             if name == 'antes' or name == 'blinds_or_straddles':
                 key = f'raw_{name}'
@@ -941,7 +1100,20 @@ class HandHistory(Iterable[State]):
         kwargs.pop('starting_stacks')
         kwargs.pop('actions')
 
-        return self.game_type(**kwargs, mode=Mode.CASH_GAME)
+        game = self.game_type(**kwargs, mode=Mode.CASH_GAME)
+
+        if self.max_completion_betting_or_raising_count is not None:
+            count = None
+
+            if self.max_completion_betting_or_raising_count != inf:
+                count = int(self.max_completion_betting_or_raising_count)
+
+            game.streets = tuple(
+                replace(street, max_completion_betting_or_raising_count=count)
+                for street in game.streets
+            )
+
+        return game
 
     def create_state(self) -> State:
         """Create the initial state.

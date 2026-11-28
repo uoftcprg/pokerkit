@@ -35,6 +35,15 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
   - Added ``pokerkit.games.FixedLimitBadacey``.
   - Added ``pokerkit.games.NoLimitFiveCardSingleDraw``.
 
+- Added PHH variant codes for the new games played in the WSOP broadcasts: ``PO/8`` (PLO8), ``P5O/8`` (Big O), and ``NTBP``, ``POBP``, ``POBP/8``, and ``P5OBP/8`` (their bomb pots). ``pokerkit.games.HeadsUpFixedLimitTexasHoldem`` is written as ``FT`` with no maximum number of completions, bets, or raises.
+- Added ``pokerkit.notation.HandHistory.starting_board_count`` for multi-board hands such as double-board bomb pots. It is written only when there is more than one board.
+- Added ``pokerkit.notation.HandHistory.max_completion_betting_or_raising_count``, the maximum number of completions, bets, or raises on every street, or none with ``inf`` (e.g. once a fixed-limit tournament is heads-up, Rule 100.b).
+- Added opt-in betting rules for games played under rules other than PokerKit's, as keyword arguments of the states and games (all default to ``False``) and as optional PHH fields:
+
+  - ``open_pair_big_betting_status``: in fixed-limit, any player may complete, bet, or raise by the big bet while a player in the hand shows a pair among their up cards, as on fourth street in seven card stud (2023 WSOP Live Action Rule 230).
+  - ``full_blind_or_straddle_status``: the other players call or raise the full amount of a blind or straddle posted all-in for less (2023 WSOP Live Action Rule 150).
+  - ``pot_limit_overbetting_status``: in pot-limit, bets and raises may exceed the pot, to record over-bets that stood because they were not corrected before significant action followed (WSOP Tournament Rules, Pot Limit).
+
 **Changed**
 
 - Fixed-limit games allow one bet and four raises on each betting round (Rule 100.b). ``pokerkit.games.FixedLimitPokerMixin.max_completion_betting_or_raising_count`` is now ``5``, and the posted blinds or straddles count as the opening bet of the first betting round. A completion of the bring-in still counts as the bet, not a raise.
@@ -53,6 +62,7 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 - Fix an ``AssertionError`` when a player mucks at an all-in showdown held before the runout and only one live hand remains. The rest of the board is dealt as usual.
 - Fix ``pokerkit.notation.HandHistory.from_ipoker_network()`` parsing the winnings of every player as ``0``.
 - Fix ``pokerkit.notation.HandHistory.from_pokerstars()`` and ``pokerkit.notation.HandHistory.from_full_tilt_poker()`` parsing the winnings of winners in the blinds or on the button, and of every winner at a showdown, as ``0``.
+- ``pokerkit.notation.HandHistory.from_game_state`` no longer merges the cards of different boards (or runouts) into one board dealing action, which could not be parsed back.
 
 Version 0.7.8 (November 20, 2026)
 ---------------------------------

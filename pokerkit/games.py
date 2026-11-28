@@ -56,6 +56,12 @@ class Poker(ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     deck: ClassVar[Deck]
@@ -93,6 +99,9 @@ class Poker(ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         self.automations: tuple[Automation, ...] = automations
         """The automations.
@@ -170,6 +179,26 @@ class Poker(ABC):
         collected from the pot. Multiple pots may exist (side-pots) in
         which case the method is called for each pot.
         """
+        self.open_pair_big_betting_status: bool = open_pair_big_betting_status
+        """The open pair big betting status.
+
+        For more details, please refer to
+        :attr:`pokerkit.state.State.open_pair_big_betting_status`.
+        """
+        self.full_blind_or_straddle_status: bool = (
+            full_blind_or_straddle_status
+        )
+        """The full blind or straddle status.
+
+        For more details, please refer to
+        :attr:`pokerkit.state.State.full_blind_or_straddle_status`.
+        """
+        self.pot_limit_overbetting_status: bool = pot_limit_overbetting_status
+        """The pot-limit overbetting status.
+
+        For more details, please refer to
+        :attr:`pokerkit.state.State.pot_limit_overbetting_status`.
+        """
 
     def __call__(
             self,
@@ -206,6 +235,9 @@ class Poker(ABC):
             starting_board_count=self.starting_board_count,
             divmod=self.divmod,
             rake=self.rake,
+            open_pair_big_betting_status=self.open_pair_big_betting_status,
+            full_blind_or_straddle_status=self.full_blind_or_straddle_status,
+            pot_limit_overbetting_status=self.pot_limit_overbetting_status,
         )
 
     @property
@@ -408,6 +440,12 @@ class Holdem(Poker, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     hole_dealing_count: ClassVar[int]
@@ -428,6 +466,9 @@ class Holdem(Poker, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -477,6 +518,9 @@ class Holdem(Poker, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -492,6 +536,12 @@ class UnfixedLimitHoldem(Holdem, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     max_completion_betting_or_raising_count: ClassVar[int | None] = None
@@ -508,6 +558,9 @@ class UnfixedLimitHoldem(Holdem, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -520,6 +573,9 @@ class UnfixedLimitHoldem(Holdem, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -550,6 +606,9 @@ class FixedLimitTexasHoldem(FixedLimitPokerMixin, TexasHoldemMixin, Holdem):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit Texas hold'em game.
 
@@ -606,6 +665,12 @@ class FixedLimitTexasHoldem(FixedLimitPokerMixin, TexasHoldemMixin, Holdem):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -619,6 +684,9 @@ class FixedLimitTexasHoldem(FixedLimitPokerMixin, TexasHoldemMixin, Holdem):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -670,6 +738,9 @@ class NoLimitTexasHoldem(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a no-limit Texas hold'em game.
 
@@ -913,6 +984,12 @@ class NoLimitTexasHoldem(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -925,6 +1002,9 @@ class NoLimitTexasHoldem(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -960,6 +1040,9 @@ class NoLimitShortDeckHoldem(NoLimitPokerMixin, UnfixedLimitHoldem):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a no-limit short-deck hold'em game.
 
@@ -1058,6 +1141,12 @@ class NoLimitShortDeckHoldem(NoLimitPokerMixin, UnfixedLimitHoldem):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1070,6 +1159,9 @@ class NoLimitShortDeckHoldem(NoLimitPokerMixin, UnfixedLimitHoldem):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1104,6 +1196,9 @@ class PotLimitOmahaHoldem(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Omaha hold'em game.
 
@@ -1204,6 +1299,12 @@ class PotLimitOmahaHoldem(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1216,6 +1317,9 @@ class PotLimitOmahaHoldem(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1249,6 +1353,9 @@ class FixedLimitOmahaHoldemHighLowSplitEightOrBetter(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit Omaha hold'em high/low-split eight or
         better low game.
@@ -1265,6 +1372,12 @@ class FixedLimitOmahaHoldemHighLowSplitEightOrBetter(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1278,6 +1391,9 @@ class FixedLimitOmahaHoldemHighLowSplitEightOrBetter(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1310,6 +1426,9 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetter(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Omaha hold'em high/low-split eight or
         better low game.
@@ -1380,6 +1499,12 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetter(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1392,6 +1517,9 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetter(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1429,6 +1557,9 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetter(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Big O hold'em high/low-split eight or
         better low game.
@@ -1500,6 +1631,12 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetter(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1512,6 +1649,9 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetter(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1536,6 +1676,12 @@ class BombPot(Poker, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     hole_dealing_count: ClassVar[int]
@@ -1554,6 +1700,9 @@ class BombPot(Poker, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -1594,6 +1743,9 @@ class BombPot(Poker, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -1618,6 +1770,9 @@ class NoLimitTexasHoldemBombPot(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a no-limit Texas hold'em bomb pot.
 
@@ -1631,6 +1786,12 @@ class NoLimitTexasHoldemBombPot(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1642,6 +1803,9 @@ class NoLimitTexasHoldemBombPot(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1668,6 +1832,9 @@ class PotLimitOmahaHoldemBombPot(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Omaha hold'em bomb pot.
 
@@ -1765,6 +1932,12 @@ class PotLimitOmahaHoldemBombPot(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1776,6 +1949,9 @@ class PotLimitOmahaHoldemBombPot(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1807,6 +1983,9 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Omaha hold'em high/low-split eight or
         better low bomb pot.
@@ -1821,6 +2000,12 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1832,6 +2017,9 @@ class PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1864,6 +2052,9 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a pot-limit Big O hold'em high/low-split eight or
         better low bomb pot.
@@ -1878,6 +2069,12 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -1889,6 +2086,9 @@ class PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -1905,6 +2105,12 @@ class SevenCardStud(Poker, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     max_completion_betting_or_raising_count: ClassVar[int | None]
@@ -1929,6 +2135,9 @@ class SevenCardStud(Poker, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         if self.low:
             if self.high_card_tie_breaking_status:
@@ -1997,6 +2206,9 @@ class SevenCardStud(Poker, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -2024,6 +2236,9 @@ class FixedLimitSevenCardStud(FixedLimitPokerMixin, SevenCardStud):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit seven card stud game.
 
@@ -2039,6 +2254,12 @@ class FixedLimitSevenCardStud(FixedLimitPokerMixin, SevenCardStud):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2052,6 +2273,9 @@ class FixedLimitSevenCardStud(FixedLimitPokerMixin, SevenCardStud):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2086,6 +2310,9 @@ class FixedLimitSevenCardStudHighLowSplitEightOrBetter(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit seven card stud high/low-split eight or
         better low game.
@@ -2102,6 +2329,12 @@ class FixedLimitSevenCardStudHighLowSplitEightOrBetter(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2115,6 +2348,9 @@ class FixedLimitSevenCardStudHighLowSplitEightOrBetter(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2155,6 +2391,9 @@ class FixedLimitSevenCardStudHighLowSplitRegular(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit seven card stud high/low-split regular
         game.
@@ -2171,6 +2410,12 @@ class FixedLimitSevenCardStudHighLowSplitRegular(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2184,6 +2429,9 @@ class FixedLimitSevenCardStudHighLowSplitRegular(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2210,6 +2458,9 @@ class FixedLimitRazz(FixedLimitPokerMixin, SevenCardStud):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit razz game.
 
@@ -2225,6 +2476,12 @@ class FixedLimitRazz(FixedLimitPokerMixin, SevenCardStud):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2238,6 +2495,9 @@ class FixedLimitRazz(FixedLimitPokerMixin, SevenCardStud):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2262,6 +2522,12 @@ class SingleDraw(Draw, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     def __init__(
@@ -2276,6 +2542,9 @@ class SingleDraw(Draw, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -2307,6 +2576,9 @@ class SingleDraw(Draw, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -2323,6 +2595,12 @@ class TripleDraw(Draw, ABC):
     :param starting_board_count: The starting board count.
     :param divmod: The divmod function.
     :param rake: The rake function.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status.
     """
 
     def __init__(
@@ -2338,6 +2616,9 @@ class TripleDraw(Draw, ABC):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -2387,6 +2668,9 @@ class TripleDraw(Draw, ABC):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
 
@@ -2421,6 +2705,9 @@ class NoLimitDeuceToSevenLowballSingleDraw(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a no-limit deuce-to-seven lowball single draw game.
 
@@ -2435,6 +2722,12 @@ class NoLimitDeuceToSevenLowballSingleDraw(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2447,6 +2740,9 @@ class NoLimitDeuceToSevenLowballSingleDraw(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2476,6 +2772,9 @@ class NoLimitFiveCardSingleDraw(NoLimitPokerMixin, SingleDraw):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a no-limit five card single draw game.
 
@@ -2490,6 +2789,12 @@ class NoLimitFiveCardSingleDraw(NoLimitPokerMixin, SingleDraw):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2502,6 +2807,9 @@ class NoLimitFiveCardSingleDraw(NoLimitPokerMixin, SingleDraw):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2530,6 +2838,9 @@ class FixedLimitDeuceToSevenLowballTripleDraw(
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit deuce-to-seven lowball triple draw game.
 
@@ -2643,6 +2954,12 @@ class FixedLimitDeuceToSevenLowballTripleDraw(
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2656,6 +2973,9 @@ class FixedLimitDeuceToSevenLowballTripleDraw(
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2687,6 +3007,9 @@ class FixedLimitAceToFiveLowballTripleDraw(FixedLimitPokerMixin, TripleDraw):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit ace-to-five lowball triple draw game.
 
@@ -2702,6 +3025,12 @@ class FixedLimitAceToFiveLowballTripleDraw(FixedLimitPokerMixin, TripleDraw):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2715,6 +3044,9 @@ class FixedLimitAceToFiveLowballTripleDraw(FixedLimitPokerMixin, TripleDraw):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2741,6 +3073,9 @@ class FixedLimitBadugi(FixedLimitPokerMixin, TripleDraw):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit badugi game.
 
@@ -2887,6 +3222,12 @@ class FixedLimitBadugi(FixedLimitPokerMixin, TripleDraw):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2900,6 +3241,9 @@ class FixedLimitBadugi(FixedLimitPokerMixin, TripleDraw):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2934,6 +3278,9 @@ class FixedLimitBadacey(FixedLimitPokerMixin, TripleDraw):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a fixed-limit badacey game.
 
@@ -2949,6 +3296,12 @@ class FixedLimitBadacey(FixedLimitPokerMixin, TripleDraw):
         :param mode: The mode.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -2962,6 +3315,9 @@ class FixedLimitBadacey(FixedLimitPokerMixin, TripleDraw):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
 
@@ -2987,6 +3343,9 @@ class KuhnPoker(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a Kuhn poker game.
 
@@ -3000,6 +3359,12 @@ class KuhnPoker(FixedLimitPokerMixin, Poker):
         :param starting_board_count: The starting board count.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -3011,6 +3376,9 @@ class KuhnPoker(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
     def __init__(
@@ -3024,6 +3392,9 @@ class KuhnPoker(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -3046,6 +3417,9 @@ class KuhnPoker(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
     def __call__(
@@ -3079,6 +3453,9 @@ class LeducHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a Leduc hold'em game.
 
@@ -3093,6 +3470,12 @@ class LeducHoldem(FixedLimitPokerMixin, Poker):
         :param starting_board_count: The starting board count.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -3105,6 +3488,9 @@ class LeducHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
     def __init__(
@@ -3120,6 +3506,9 @@ class LeducHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -3151,6 +3540,9 @@ class LeducHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
     def __call__(
@@ -3184,6 +3576,9 @@ class RhodeIslandHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a Rhode Island hold'em game.
 
@@ -3198,6 +3593,12 @@ class RhodeIslandHoldem(FixedLimitPokerMixin, Poker):
         :param starting_board_count: The starting board count.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return cls(
@@ -3210,6 +3611,9 @@ class RhodeIslandHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )(raw_starting_stacks, player_count)
 
     def __init__(
@@ -3224,6 +3628,9 @@ class RhodeIslandHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> None:
         super().__init__(
             automations,
@@ -3264,6 +3671,9 @@ class RhodeIslandHoldem(FixedLimitPokerMixin, Poker):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
     def __call__(
@@ -3301,6 +3711,9 @@ class Numeral211Holdem(RhodeIslandHoldem):
             starting_board_count: int = 1,
             divmod: Callable[[int, int], tuple[int, int]] = divmod,
             rake: Callable[[int, State], tuple[int, int]] = rake,
+            open_pair_big_betting_status: bool = False,
+            full_blind_or_straddle_status: bool = False,
+            pot_limit_overbetting_status: bool = False,
     ) -> State:
         """Create a Numeral211 hold'em game.
 
@@ -3315,6 +3728,12 @@ class Numeral211Holdem(RhodeIslandHoldem):
         :param starting_board_count: The starting board count.
         :param divmod: The divmod function.
         :param rake: The rake function.
+        :param open_pair_big_betting_status: The open pair big betting
+                                             status.
+        :param full_blind_or_straddle_status: The full blind or straddle
+                                              status.
+        :param pot_limit_overbetting_status: The pot-limit overbetting
+                                             status.
         :return: The created state.
         """
         return super().create_state(
@@ -3329,6 +3748,9 @@ class Numeral211Holdem(RhodeIslandHoldem):
             starting_board_count=starting_board_count,
             divmod=divmod,
             rake=rake,
+            open_pair_big_betting_status=open_pair_big_betting_status,
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
+            pot_limit_overbetting_status=pot_limit_overbetting_status,
         )
 
     def __call__(

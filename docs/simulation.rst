@@ -646,6 +646,15 @@ Optional: Rake
 
 This is an optional parameter. It is a callable that takes a rake from the pot(s). By default, PokerKit states take no rake. The default :func:`pokerkit.utilities.rake` function can accept parameters to take a non-zero rake, have a rake-cap, or facilitate the no-flop-no-drop rule. You can use ``functools.partial`` with it and supply it as the rake function. Of course, the user can define their own to do something more complex like min-rake or max-rake per pot depending on the poker state.
 
+Optional: Betting Rules
+^^^^^^^^^^^^^^^^^^^^^^^
+
+These are optional parameters that default to ``False``. Each one turns on a betting rule that PokerKit does not follow by default, for games played under such rules, like the 2023 WSOP Live Action Rules.
+
+- ``open_pair_big_betting_status``: in fixed-limit, any player may complete, bet, or raise by the big bet while a player in the hand shows a pair among their up cards (Rule 230, for fourth street in seven card stud).
+- ``full_blind_or_straddle_status``: a blind or straddle posted all-in for less than its full amount is still called or raised by its full amount (Rule 150).
+- ``pot_limit_overbetting_status``: in pot-limit, bets and raises may exceed the pot. This records over-bets that stood because nobody corrected them.
+
 Methods and Attributes
 ^^^^^^^^^^^^^^^^^^^^^^
 

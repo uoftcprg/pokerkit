@@ -905,6 +905,18 @@ class State:
                    to :attr:`pokerkit.state.State.divmod`.
     :param rake: The rake function. For more details, please refer to
                  :attr:`pokerkit.state.State.rake`.
+    :param open_pair_big_betting_status: The open pair big betting
+                                         status. For more details,
+                                         please refer to
+                                         :attr:`pokerkit.state.State.open_pair_big_betting_status`.
+    :param full_blind_or_straddle_status: The full blind or straddle
+                                          status. For more details,
+                                          please refer to
+                                          :attr:`pokerkit.state.State.full_blind_or_straddle_status`.
+    :param pot_limit_overbetting_status: The pot-limit overbetting
+                                         status. For more details,
+                                         please refer to
+                                         :attr:`pokerkit.state.State.pot_limit_overbetting_status`.
     :raises ValueError: If the arguments are invalid.
     """
 
@@ -1053,6 +1065,34 @@ class State:
     accept two positional arguments: the state and the amount to be
     raked. Its return value should be a tuple consisting of two values:
     the raked amount and the remaining, unraked amount.
+    """
+    open_pair_big_betting_status: bool = False
+    """The open pair big betting status. Defaults to ``False``.
+
+    If ``True``, in fixed-limit, while a player in the hand shows a pair
+    among their up cards, any player may complete, bet, or raise by
+    either the street's amount or the largest amount of all streets
+    (i.e., the big bet). Once the big bet is made, all raises must be of
+    that amount. This is the stud rule for an open pair on fourth street
+    in the 2023 WSOP Live Action Rules (Rule 230), but not in the WSOP
+    Tournament Rules.
+    """
+    full_blind_or_straddle_status: bool = False
+    """The full blind or straddle status. Defaults to ``False``.
+
+    If ``True``, when a player posts a blind or straddle all-in for less
+    than its full amount, the other players must still call or raise
+    the full amount during the first betting round (2023 WSOP Live
+    Action Rule 150). Otherwise, they call or raise the amount actually
+    posted.
+    """
+    pot_limit_overbetting_status: bool = False
+    """The pot-limit overbetting status. Defaults to ``False``.
+
+    If ``True``, in pot-limit, players may complete, bet, or raise to
+    more than the pot. This records over-bets that stand because they
+    were not corrected before significant action followed (2023 WSOP
+    Tournament Rules, Pot Limit).
     """
     antes: tuple[int, ...] = field(init=False)
     """The antes.
@@ -4566,7 +4606,29 @@ class State:
             # Tournament Rules, Seven Card Stud).
             amount = max(amount, self.bring_in)
 
+        if (
+                self.full_blind_or_straddle_status
+                and self.street is self.streets[0]
+        ):
+            # Even if a blind or straddle is all-in for less, the other
+            # players must call or raise its full amount (2023 WSOP Live
+            # Action Rule 150).
+            amount = max(amount, max(map(abs, self.blinds_or_straddles)))
+
         return amount
+
+    def _get_open_pair_status(self) -> bool:
+        for i in self.player_indices:
+            ranks = [
+                card.rank
+                for card in self.get_up_cards(i)
+                if not card.unknown_status
+            ]
+
+            if self.statuses[i] and len(ranks) != len(set(ranks)):
+                return True
+
+        return False
 
     def verify_checking_or_calling(self) -> None:
         """Verify the checking or calling.
@@ -4777,7 +4839,7 @@ class State:
         )
 
         if not self.completion_status:
-            amount += max(self.bets)
+            amount += self._get_calling_to_amount()
 
         player_index = self.actor_index
 
@@ -4806,7 +4868,7 @@ class State:
             self.stacks[player_index] + self.bets[player_index],
             max(
                 self.min_completion_betting_or_raising_to_amount,
-                2 * max(self.bets) - self.bets[player_index]
+                2 * self._get_calling_to_amount() - self.bets[player_index]
                 + self.total_pot_amount,
             ),
         )
@@ -4825,16 +4887,38 @@ class State:
 
         assert self.actor_index is not None
 
+        all_in_amount = (
+            self.stacks[self.actor_index] + self.bets[self.actor_index]
+        )
+
         match self.betting_structure:
             case BettingStructure.FIXED_LIMIT:
                 amount = self.min_completion_betting_or_raising_to_amount
-            case BettingStructure.POT_LIMIT:
+
+                if (
+                        self.open_pair_big_betting_status
+                        and self._get_open_pair_status()
+                ):
+                    big_bet = max(
+                        street.min_completion_betting_or_raising_amount
+                        for street in self.streets
+                    )
+
+                    assert amount is not None
+
+                    amount = max(
+                        amount,
+                        min(
+                            all_in_amount,
+                            self._get_calling_to_amount() + big_bet,
+                        ),
+                    )
+            case BettingStructure.POT_LIMIT if (
+                    not self.pot_limit_overbetting_status
+            ):
                 amount = self.pot_completion_betting_or_raising_to_amount
-            case BettingStructure.NO_LIMIT:
-                amount = (
-                    self.stacks[self.actor_index]
-                    + self.bets[self.actor_index]
-                )
+            case BettingStructure.POT_LIMIT | BettingStructure.NO_LIMIT:
+                amount = all_in_amount
             case _:  # pragma: no cover
                 raise AssertionError
 
@@ -4937,7 +5021,10 @@ class State:
             if (
                     i != player_index
                     and self.statuses[i]
-                    and self.stacks[i] + self.bets[i] > max(self.bets)
+                    and (
+                        self.stacks[i] + self.bets[i]
+                        > self._get_calling_to_amount()
+                    )
             ):
                 break
         else:
@@ -4983,6 +5070,20 @@ class State:
                 (
                     f'The amount {amount} is above the maximum allowed'
                     f' {self.max_completion_betting_or_raising_to_amount}.'
+                ),
+            )
+        elif (
+                self.betting_structure == BettingStructure.FIXED_LIMIT
+                and amount != self.min_completion_betting_or_raising_to_amount
+                and amount != self.max_completion_betting_or_raising_to_amount
+        ):
+            raise ValueError(
+                (
+                    f'The amount {amount} is neither the minimum'
+                    f' {self.min_completion_betting_or_raising_to_amount}'
+                    ' nor the maximum'
+                    f' {self.max_completion_betting_or_raising_to_amount}'
+                    ' allowed in fixed-limit.'
                 ),
             )
 
@@ -5127,7 +5228,9 @@ class State:
         amount = self.verify_completion_betting_or_raising_to(amount)
         player_index = self._pop_actor_index()
 
-        completion_betting_or_raising_amount = amount - max(self.bets)
+        completion_betting_or_raising_amount = (
+            amount - self._get_calling_to_amount()
+        )
         delta = amount - self.bets[player_index]
         self.bets[player_index] = amount
         self.stacks[player_index] -= delta

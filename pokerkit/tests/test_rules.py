@@ -2722,6 +2722,131 @@ class WSOPTournamentRulesTestCase(TestCase):
         self.assertEqual(state.checking_or_calling_amount, 2)
         self.assertEqual(state.check_or_call().amount, 2)
 
+    def test_2024_viii_pot_limit_d_overbetting(self) -> None:
+        state = PotLimitOmahaHoldem.create_state(
+            _AUTOMATIONS,
+            True,
+            0,
+            (1, 2),
+            2,
+            (200, 200),
+            2,
+        )
+
+        self.assertEqual(state.max_completion_betting_or_raising_to_amount, 6)
+        self.assertFalse(state.can_complete_bet_or_raise_to(7))
+
+        state = PotLimitOmahaHoldem.create_state(
+            _AUTOMATIONS,
+            True,
+            0,
+            (1, 2),
+            2,
+            (200, 200),
+            2,
+            pot_limit_overbetting_status=True,
+        )
+
+        self.assertEqual(state.pot_completion_betting_or_raising_to_amount, 6)
+        self.assertEqual(
+            state.max_completion_betting_or_raising_to_amount,
+            200,
+        )
+
+        state.complete_bet_or_raise_to(7)
+        state.check_or_call()
+
+        self.assertEqual(state.total_pot_amount, 14)
+
+
+class WSOPLiveActionRulesTestCase(TestCase):
+    def test_2023_150(self) -> None:
+        def create_state(status: bool) -> State:
+            return NoLimitTexasHoldem.create_state(
+                _AUTOMATIONS,
+                True,
+                0,
+                (2, 4),
+                4,
+                (200, 3, 200),
+                3,
+                full_blind_or_straddle_status=status,
+            )
+
+        state = create_state(False)
+
+        self.assertEqual(state.checking_or_calling_amount, 3)
+        self.assertEqual(state.min_completion_betting_or_raising_to_amount, 7)
+
+        state = create_state(True)
+
+        self.assertEqual(state.checking_or_calling_amount, 4)
+        self.assertEqual(state.min_completion_betting_or_raising_to_amount, 8)
+
+        state.check_or_call()
+        state.check_or_call()
+
+        self.assertEqual([pot.amount for pot in state.pots], [9, 2])
+        self.assertEqual(state.stacks, [196, 0, 196])
+
+    def test_2023_230(self) -> None:
+        def create_state(status: bool) -> State:
+            state = FixedLimitSevenCardStud.create_state(
+                (
+                    Automation.ANTE_POSTING,
+                    Automation.BET_COLLECTION,
+                    Automation.BLIND_OR_STRADDLE_POSTING,
+                    Automation.CARD_BURNING,
+                    Automation.BOARD_DEALING,
+                    Automation.RUNOUT_COUNT_SELECTION,
+                    Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+                    Automation.HAND_KILLING,
+                    Automation.CHIPS_PUSHING,
+                    Automation.CHIPS_PULLING,
+                ),
+                True,
+                0,
+                1,
+                2,
+                4,
+                (200, 200, 200),
+                3,
+                open_pair_big_betting_status=status,
+            )
+
+            state.deal_hole('AcAd7h')
+            state.deal_hole('KcKd2s')
+            state.deal_hole('QcQd9s')
+            state.post_bring_in()
+            state.check_or_call()
+            state.check_or_call()
+            state.deal_hole('7c')
+            state.deal_hole('3s')
+            state.deal_hole('Ts')
+
+            return state
+
+        state = create_state(False)
+
+        self.assertEqual(state.max_completion_betting_or_raising_to_amount, 2)
+
+        state = create_state(True)
+
+        self.assertEqual(state.actor_index, 0)
+        self.assertEqual(state.min_completion_betting_or_raising_to_amount, 2)
+        self.assertEqual(state.max_completion_betting_or_raising_to_amount, 4)
+        self.assertFalse(state.can_complete_bet_or_raise_to(3))
+
+        state.complete_bet_or_raise_to(2)
+
+        self.assertEqual(state.min_completion_betting_or_raising_to_amount, 4)
+        self.assertEqual(state.max_completion_betting_or_raising_to_amount, 6)
+
+        state.complete_bet_or_raise_to(6)
+
+        self.assertEqual(state.min_completion_betting_or_raising_to_amount, 10)
+        self.assertEqual(state.max_completion_betting_or_raising_to_amount, 10)
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover
