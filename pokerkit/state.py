@@ -3338,9 +3338,11 @@ class State:
 
         if sum(self.statuses) == 1:
             player_index = self.statuses.index(True)
-            bets[player_index] = 0
 
-            player_indices.remove(player_index)
+            if self.bets[player_index] >= max(self.bets):
+                bets[player_index] = 0
+
+                player_indices.remove(player_index)
 
         if self.street is not None or self.ante_trimming_status:
             bet_cutoff = sorted(self.bets)[-2]

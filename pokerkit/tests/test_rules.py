@@ -816,6 +816,25 @@ class WSOPTournamentRulesTestCase(TestCase):
         self.assertFalse(state.statuses[1])
         self.assertEqual(state.hole_cards[1], [])
 
+    def test_2024_84_short_all_in(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            _AUTOMATIONS,
+            True,
+            0,
+            (1, 2, 4),
+            2,
+            (1, 200, 200),
+            3,
+        )
+
+        state.fold()
+
+        with self.assertWarns(UserWarning):
+            state.fold()
+
+        self.assertFalse(state.status)
+        self.assertEqual(state.stacks, [3, 198, 198])
+
     def test_2024_87(self) -> None:
         state = NoLimitTexasHoldem.create_state(
             _MANUAL_DEALING_AUTOMATIONS,
