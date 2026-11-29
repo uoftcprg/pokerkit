@@ -537,6 +537,17 @@ def calculate_icm(
     >>> calculate_icm([50, 30, 20], [198, 1, 1])  # doctest: +ELLIPSIS
     (49.79..., 25.10..., 25.10...)
 
+    The payouts beyond the number of players are ignored.
+
+    >>> calculate_icm([50, 30, 20], [100, 100])
+    (40.0, 40.0)
+
+    The players without chips finish behind the others, in a uniformly
+    random order.
+
+    >>> calculate_icm([50, 30, 20], [100, 0, 100])
+    (40.0, 20.0, 40.0)
+
     :param payouts: The payouts.
     :param chips: The players' chips.
     :return: The ICM values.
@@ -544,19 +555,33 @@ def calculate_icm(
     payouts = tuple(payouts)
     chips = tuple(chips)
     chip_sum = sum(chips)
-    chip_percentages = [chip / chip_sum for chip in chips]
-    icms = [0.0] * len(chips)
+    chip_count = sum(map(bool, chips))
 
-    for player_indices in permutations(range(len(chips)), len(payouts)):
+    if chip_count:
+        chip_percentages = [chip / chip_sum for chip in chips]
+    else:
+        chip_percentages = [0.0] * len(chips)
+
+    icms = [0.0] * len(chips)
+    payout_count = min(len(payouts), len(chips))
+
+    for player_indices in permutations(range(len(chips)), payout_count):
         probability = 1.0
         denominator = 1.0
+        remaining_chip_count = chip_count
 
-        for player_index in player_indices:
-            chip_percentage = chip_percentages[player_index]
-            probability *= chip_percentage / denominator
-            denominator -= chip_percentage
-
-        for payout, player_index in zip(payouts, player_indices):
-            icms[player_index] += payout * probability
+        for i, player_index in enumerate(player_indices):
+            if not remaining_chip_count:
+                probability /= len(chips) - i
+            elif chips[player_index]:
+                chip_percentage = chip_percentages[player_index]
+                probability *= chip_percentage / denominator
+                denominator -= chip_percentage
+                remaining_chip_count -= 1
+            else:
+                break
+        else:
+            for payout, player_index in zip(payouts, player_indices):
+                icms[player_index] += payout * probability
 
     return tuple(icms)

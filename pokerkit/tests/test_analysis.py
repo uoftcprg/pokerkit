@@ -5,7 +5,11 @@ analysis related tools on PokerKit.
 from concurrent.futures import ProcessPoolExecutor
 from unittest import TestCase, main
 
-from pokerkit.analysis import calculate_equities, parse_range
+from pokerkit.analysis import (
+    calculate_equities,
+    calculate_icm,
+    parse_range,
+)
 from pokerkit.hands import (
     OmahaEightOrBetterLowHand,
     OmahaHoldemHand,
@@ -525,6 +529,31 @@ class HandHistoryTestCase(TestCase):
         )
 
         self.assertSequenceEqual(actual, [0, 1])
+
+    def test_calculate_icm(self) -> None:
+        self.assertSequenceEqual(
+            calculate_icm([50, 30, 20], [100, 100]),
+            (40, 40),
+        )
+        self.assertSequenceEqual(
+            calculate_icm([50, 30, 20], [100, 0, 100]),
+            (40, 20, 40),
+        )
+        self.assertSequenceEqual(calculate_icm([10], [0, 0]), (5, 5))
+        self.assertSequenceEqual(calculate_icm([], [1, 2]), (0, 0))
+        self.assertSequenceEqual(calculate_icm([10], []), ())
+
+        icms = calculate_icm([50, 30, 20], [100, 0, 50])
+
+        self.assertAlmostEqual(icms[0], 130 / 3)
+        self.assertAlmostEqual(icms[1], 20)
+        self.assertAlmostEqual(icms[2], 110 / 3)
+
+        for chips in ([25, 87, 88], [3, 0, 0, 7], [0, 0, 0], [1, 2]):
+            self.assertAlmostEqual(
+                sum(calculate_icm([50, 30, 20], chips)),
+                sum((50, 30, 20)[:len(chips)]),
+            )
 
 
 if __name__ == '__main__':
