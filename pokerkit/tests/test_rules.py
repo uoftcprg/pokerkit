@@ -2815,7 +2815,6 @@ class WSOPLiveActionRulesTestCase(TestCase):
                     Automation.ANTE_POSTING,
                     Automation.BET_COLLECTION,
                     Automation.BLIND_OR_STRADDLE_POSTING,
-                    Automation.CARD_BURNING,
                     Automation.BOARD_DEALING,
                     Automation.RUNOUT_COUNT_SELECTION,
                     Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
@@ -2839,6 +2838,7 @@ class WSOPLiveActionRulesTestCase(TestCase):
             state.post_bring_in()
             state.check_or_call()
             state.check_or_call()
+            state.burn_card('??')
             state.deal_hole('7c')
             state.deal_hole('3s')
             state.deal_hole('Ts')
