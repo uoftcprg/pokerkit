@@ -4447,6 +4447,30 @@ class State:
 
         self._begin_bet_collection()
 
+    def _get_full_raise_amount(self) -> int:
+        # The size a bet or raise must reach to count as a *full* one.
+        #
+        # ``completion_betting_or_raising_amount`` is the largest raise so far
+        # and is 0 at the start of every street, so on its own the first raise
+        # of a street, however small, looks full. The street's minimum is the
+        # floor: a first all-in below it is short and must not reopen the
+        # betting for players who already acted (TDA Rule 47A, WSOP Rule 96).
+        #
+        # No-limit and pot-limit only. Fixed-limit has its own half-bet rule,
+        # and stud's completion is measured against the bring-in.
+        assert self.street is not None
+
+        if (
+                self.betting_structure == BettingStructure.POT_LIMIT
+                or self.betting_structure == BettingStructure.NO_LIMIT
+        ):
+            return max(
+                self.completion_betting_or_raising_amount,
+                self.street.min_completion_betting_or_raising_amount,
+            )
+
+        return self.completion_betting_or_raising_amount
+
     def _pop_actor_index(self) -> int:
         actor_index = self.actor_indices.popleft()
 
@@ -4982,7 +5006,7 @@ class State:
                 )
                 and (
                     sum(self.consecutive_short_all_in_amounts)
-                    < self.completion_betting_or_raising_amount
+                    < self._get_full_raise_amount()
                 )
                 and player_index in self.acted_player_indices
         ):
@@ -5253,10 +5277,9 @@ class State:
 
         self.opener_index = player_index
 
-        if (
-                completion_betting_or_raising_amount
-                >= self.completion_betting_or_raising_amount
-        ):
+        full_raise_amount = self._get_full_raise_amount()
+
+        if completion_betting_or_raising_amount >= full_raise_amount:
             self.acted_player_indices.clear()
             self.acted_player_indices.add(player_index)
 
@@ -5275,9 +5298,15 @@ class State:
 
         if (
                 sum(self.consecutive_short_all_in_amounts)
-                >= self.completion_betting_or_raising_amount
+                >= self._get_full_raise_amount()
         ):
+            # Short all-ins that add up to a full raise reopen the betting
+            # like one, for everyone who acted before them. Clearing only the
+            # pool let the next short all-in, which starts a new pool, shut
+            # those players out again.
             self.consecutive_short_all_in_amounts.clear()
+            self.acted_player_indices.clear()
+            self.acted_player_indices.add(player_index)
 
         operation = CompletionBettingOrRaisingTo(
             player_index,

@@ -1869,6 +1869,198 @@ class StateTestCase(TestCase):
         self.assertEqual(state.checking_or_calling_amount, 50)
         self.assertFalse(state.can_complete_bet_or_raise_to(300))
 
+    def test_short_first_raise_does_not_reopen_for_acted_players(self) -> None:
+        # The first raise of a street starts from a completion amount of 0, so
+        # it used to count as full however small it was.
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (5000, 138, 5000),
+            3,
+        )
+
+        state.check_or_call()
+        state.check_or_call()
+        state.complete_bet_or_raise_to(138)
+
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 38)
+        self.assertFalse(state.can_complete_bet_or_raise_to())
+        self.assertRaises(ValueError, state.complete_bet_or_raise_to, 238)
+
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 0)
+        self.assertFalse(state.can_complete_bet_or_raise_to())
+
+    def test_short_first_raise_still_reopens_for_unacted_players(
+            self,
+    ) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (5000, 5000, 138, 5000),
+            4,
+        )
+
+        state.complete_bet_or_raise_to(138)
+
+        self.assertEqual(state.actor_index, 3)
+        self.assertEqual(
+            state.min_completion_betting_or_raising_to_amount,
+            238,
+        )
+        self.assertTrue(state.can_complete_bet_or_raise_to(238))
+
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 0)
+        self.assertTrue(state.can_complete_bet_or_raise_to(238))
+
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 1)
+        self.assertTrue(state.can_complete_bet_or_raise_to(238))
+
+    def test_short_opening_bet_does_not_reopen_for_checkers(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (5000, 116, 5000),
+            3,
+        )
+
+        state.check_or_call()
+        state.check_or_call()
+        state.check_or_call()
+        state.check_or_call()
+        state.complete_bet_or_raise_to(16)
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 0)
+        self.assertEqual(state.checking_or_calling_amount, 16)
+        self.assertFalse(state.can_complete_bet_or_raise_to())
+
+    def test_tda_rule_47_example_3(self) -> None:
+        # Blinds 2000-4000. A calls, B folds, C is all-in for 7500, the small
+        # blind folds. A has acted and faces 3500, which is not a full raise,
+        # so can only fold or call. The big blind has not acted and may raise
+        # to 11500, and a raise by the big blind reopens the betting for A.
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (2000, 4000),
+            4000,
+            (100000, 100000, 100000, 100000, 7500),
+            5,
+        )
+
+        state.check_or_call()
+        state.fold()
+        state.complete_bet_or_raise_to(7500)
+        state.fold()
+
+        self.assertEqual(state.actor_index, 1)
+        self.assertEqual(
+            state.min_completion_betting_or_raising_to_amount,
+            11500,
+        )
+        self.assertTrue(state.can_complete_bet_or_raise_to(11500))
+
+        state.complete_bet_or_raise_to(11500)
+
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(
+            state.min_completion_betting_or_raising_to_amount,
+            15500,
+        )
+        self.assertTrue(state.can_complete_bet_or_raise_to(15500))
+
+    def test_tda_rule_47_example_3_declined(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (2000, 4000),
+            4000,
+            (100000, 100000, 100000, 100000, 7500),
+            5,
+        )
+
+        state.check_or_call()
+        state.fold()
+        state.complete_bet_or_raise_to(7500)
+        state.fold()
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 3500)
+        self.assertFalse(state.can_complete_bet_or_raise_to())
+
+    def test_cumulative_short_all_ins_reopen_after_a_short_first_raise(
+            self,
+    ) -> None:
+        # TDA Rule 47 Example 1 on a street whose first raise is itself short:
+        # 25 and 75 together make a full raise of 100.
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (5000, 225, 5000, 300, 5000),
+            5,
+        )
+
+        for _ in range(5):
+            state.check_or_call()
+
+        state.complete_bet_or_raise_to(100)
+        state.complete_bet_or_raise_to(125)
+        state.check_or_call()
+        state.complete_bet_or_raise_to(200)
+        state.check_or_call()
+
+        self.assertEqual(state.actor_index, 0)
+        self.assertEqual(state.checking_or_calling_amount, 100)
+        self.assertTrue(state.can_complete_bet_or_raise_to(300))
+
+    def test_short_all_ins_that_add_up_to_a_full_raise_stay_reopened(
+            self,
+    ) -> None:
+        # +84, +76 and +15 are all short, but a player who called 100 before
+        # them faces 175, which is more than a full raise of 100.
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (196, 275, 5036, 184, 260, 1039),
+            6,
+        )
+
+        state.check_or_call()
+        state.complete_bet_or_raise_to(184)
+        state.complete_bet_or_raise_to(260)
+        state.check_or_call()
+        state.check_or_call()
+        state.complete_bet_or_raise_to(275)
+
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 175)
+        self.assertTrue(state.can_complete_bet_or_raise_to(375))
+
     def test_all_in_showdown_muck(self) -> None:
         for order in ((1, 2), (2, 1)):
             state = NoLimitTexasHoldem.create_state(
