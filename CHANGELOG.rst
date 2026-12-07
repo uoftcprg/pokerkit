@@ -66,6 +66,7 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 - ``pokerkit.notation.HandHistory.from_game_state`` no longer merges the cards of different boards (or runouts) into one board dealing action, which could not be parsed back.
 - Fix ``pokerkit.analysis.calculate_icm()`` returning zero for every player when there are more payouts than players. The payouts beyond the number of players are ignored.
 - Fix ``pokerkit.analysis.calculate_icm()`` returning zero for every player, or raising a ``ZeroDivisionError``, when a player without chips must finish in a paid place. The players without chips finish behind the others, in a uniformly random order.
+- Allow a player to raise when short all-ins that together make a full raise are followed by another short all-in (no-/pot-limit only). The betting stays reopened for the players who had acted before them (2023 WSOP Live Action Rule 173).
 
 Version 0.7.8 (November 20, 2026)
 ---------------------------------

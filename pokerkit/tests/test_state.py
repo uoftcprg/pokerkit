@@ -1966,6 +1966,45 @@ class StateTestCase(TestCase):
         self.assertEqual(state.checking_or_calling_amount, 4)
         self.assertFalse(state.can_complete_bet_or_raise_to())
 
+    def test_cumulative_short_all_ins(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (10000, 600, 10000, 420, 520),
+            5,
+        )
+
+        state.complete_bet_or_raise_to(300)
+        state.complete_bet_or_raise_to(420)
+        state.complete_bet_or_raise_to(520)
+        state.check_or_call()
+        state.check_or_call()
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 220)
+        self.assertTrue(state.can_complete_bet_or_raise_to())
+
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (10000, 600, 10000, 420, 520),
+            5,
+        )
+
+        state.complete_bet_or_raise_to(300)
+        state.complete_bet_or_raise_to(420)
+        state.complete_bet_or_raise_to(520)
+        state.check_or_call()
+        state.complete_bet_or_raise_to(600)
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 300)
+        self.assertTrue(state.can_complete_bet_or_raise_to())
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover
