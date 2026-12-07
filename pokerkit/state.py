@@ -5278,6 +5278,8 @@ class State:
                 >= self.completion_betting_or_raising_amount
         ):
             self.consecutive_short_all_in_amounts.clear()
+            self.acted_player_indices.clear()
+            self.acted_player_indices.add(player_index)
 
         operation = CompletionBettingOrRaisingTo(
             player_index,
