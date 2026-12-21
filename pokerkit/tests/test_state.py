@@ -1824,6 +1824,10 @@ class StateTestCase(TestCase):
 
         state.kill_hand()
         state.kill_hand()
+
+        self.assertEqual(tuple(state.pot_amounts), (163, 195, 40, 121))
+
+        state.push_chips()
         state.push_chips()
         state.push_chips()
         state.push_chips()
@@ -1832,7 +1836,10 @@ class StateTestCase(TestCase):
         state.pull_chips()
 
         self.assertFalse(state.status)
-        self.assertEqual(state.payoffs, [143, 4, -115, -117, -1, 113, -27])
+
+        # Players 0 and 5 tie for the 163- and 195-chip pots. Player 0
+        # receives both odd chips.
+        self.assertEqual(state.payoffs, [144, 4, -115, -117, -1, 112, -27])
 
     def test_leduc_holdem(self) -> None:
         state = LeducHoldem.create_state(tuple(Automation))

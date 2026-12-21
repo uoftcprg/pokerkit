@@ -40,6 +40,7 @@ from pokerkit.state import (
     BettingStructure,
     CardBurning,
     ChipsPushing,
+    Mode,
     Opening,
     Pot,
     State,
@@ -711,6 +712,50 @@ class WSOPTournamentRulesTestCase(TestCase):
             [(77, 76, 0), (0, 98, 0)],
         )
         self.assertEqual(state.stacks, [77, 274, 100])
+
+    def test_2024_74_high_low(self) -> None:
+        state = FixedLimitOmahaHoldemHighLowSplitEightOrBetter.create_state(
+            _MANUAL_DEALING_AUTOMATIONS,
+            True,
+            0,
+            (1, 2),
+            2,
+            4,
+            (20, 3, 4, 4, 4),
+            5,
+        )
+
+        state.deal_hole('JsQsJcKc')
+        state.deal_hole('2s3sAcTc')
+        state.deal_hole('7sQcKd6h')
+        state.deal_hole('5s5cAh4h')
+        state.deal_hole('6cKs2d9d')
+        state.complete_bet_or_raise_to(4)
+        state.check_or_call()
+        state.check_or_call()
+        state.fold()
+        state.check_or_call()
+
+        self.assertEqual(
+            tuple(state.pots),
+            (Pot(0, 13, (1, 2, 3, 4)), Pot(0, 3, (2, 3, 4))),
+        )
+
+        _burn_and_deal_board(state, 'AdKh2h')
+        _burn_and_deal_board(state, '7d')
+        _burn_and_deal_board(state, '3d')
+
+        # The flush wins both odd chips, one from each pot.
+        self.assertEqual(
+            _get_pushed_amounts(state),
+            [
+                (0, 0, 0, 0, 7),
+                (0, 0, 0, 6, 0),
+                (0, 0, 0, 0, 2),
+                (0, 0, 0, 1, 0),
+            ],
+        )
+        self.assertEqual(state.stacks, [19, 0, 0, 7, 9])
 
     def test_2024_75(self) -> None:
         state = NoLimitTexasHoldem.create_state(
@@ -2779,6 +2824,39 @@ class WSOPTournamentRulesTestCase(TestCase):
 
 
 class WSOPLiveActionRulesTestCase(TestCase):
+    def test_2024_149(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            (*_MANUAL_SHOWDOWN_AUTOMATIONS, Automation.RUNOUT_COUNT_SELECTION),
+            True,
+            0,
+            (1, 2),
+            2,
+            (3, 4, 4),
+            3,
+            mode=Mode.CASH_GAME,
+        )
+
+        state.deal_hole('9c9d')
+        state.deal_hole('Th3c')
+        state.deal_hole('Td4c')
+        state.complete_bet_or_raise_to(4)
+        state.check_or_call()
+        state.check_or_call()
+        state.show_or_muck_hole_cards(False, 0)
+
+        self.assertEqual(
+            tuple(state.pots),
+            (Pot(0, 9, (1, 2)), Pot(0, 2, (1, 2))),
+        )
+
+        state.show_or_muck_hole_cards(True)
+        state.show_or_muck_hole_cards(True)
+        _burn_and_deal_board(state, 'AsKsQd')
+        _burn_and_deal_board(state, 'Jc')
+        _burn_and_deal_board(state, '2h')
+
+        self.assertEqual(_get_pushed_amounts(state), [(0, 5, 4), (0, 1, 1)])
+
     def test_2023_150(self) -> None:
         def create_state(status: bool) -> State:
             return NoLimitTexasHoldem.create_state(

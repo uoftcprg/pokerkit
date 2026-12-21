@@ -6375,6 +6375,7 @@ class StateTestCase(TestCase):
         state.kill_hand()
         state.kill_hand()
         state.push_chips()
+        state.push_chips()
         state.pull_chips()
         self.assertEqual(state.total_pot_amount, 0)
         self.assertEqual(
@@ -6475,6 +6476,8 @@ class StateTestCase(TestCase):
         state.show_or_muck_hole_cards()
 
         state.kill_hand()
+        state.push_chips()
+        state.push_chips()
         state.push_chips()
         state.push_chips()
         state.pull_chips()
