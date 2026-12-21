@@ -4821,6 +4821,14 @@ class State:
 
         return operation
 
+    def _get_full_raise_amount(self) -> int:
+        assert self.street is not None
+
+        return max(
+            self.completion_betting_or_raising_amount,
+            self.street.min_completion_betting_or_raising_amount,
+        )
+
     @property
     def min_completion_betting_or_raising_to_amount(self) -> int | None:
         """Return the minimum completion, betting, or raising to amount.
@@ -4833,12 +4841,7 @@ class State:
         except (ValueError, UserWarning):
             return None
 
-        assert self.street is not None
-
-        amount = max(
-            self.completion_betting_or_raising_amount,
-            self.street.min_completion_betting_or_raising_amount,
-        )
+        amount = self._get_full_raise_amount()
 
         if not self.completion_status:
             amount += self._get_calling_to_amount()
@@ -4939,20 +4942,8 @@ class State:
         assert self.street is not None
 
         if (
-                self.checking_or_calling_amount is not None
-                and (
-                    self.betting_structure == BettingStructure.POT_LIMIT
-                    or self.betting_structure == BettingStructure.NO_LIMIT
-                )
-                and (
-                    self.checking_or_calling_amount
-                    < self.completion_betting_or_raising_amount
-                )
-        ):
-            raise ValueError('Short all-in cannot be raised.')
-        elif (
-                self.checking_or_calling_amount is not None
-                and self.betting_structure == BettingStructure.FIXED_LIMIT
+                self.betting_structure == BettingStructure.FIXED_LIMIT
+                and self.checking_or_calling_amount is not None
                 and (
                     2 * self.checking_or_calling_amount
                     < self.completion_betting_or_raising_amount
@@ -4974,17 +4965,18 @@ class State:
 
         assert player_index is not None
 
+        # Only count increases since this player's last action. Players
+        # who called between short all-ins face different amounts.
+        calling_to_amount = self._get_calling_to_amount()
+        calling_amount = calling_to_amount - self.bets[player_index]
+
         if (
-                self.consecutive_short_all_in_amounts
+                player_index in self.acted_player_indices
                 and (
                     self.betting_structure == BettingStructure.POT_LIMIT
                     or self.betting_structure == BettingStructure.NO_LIMIT
                 )
-                and (
-                    sum(self.consecutive_short_all_in_amounts)
-                    < self.completion_betting_or_raising_amount
-                )
-                and player_index in self.acted_player_indices
+                and calling_amount < self._get_full_raise_amount()
         ):
             raise ValueError(
                 (
@@ -5007,10 +4999,7 @@ class State:
                     ' of a non-half-bet all-in wager'
                 ),
             )
-        elif (
-                self.stacks[player_index]
-                <= self._get_calling_to_amount() - self.bets[player_index]
-        ):
+        elif self.stacks[player_index] <= calling_amount:
             raise ValueError(
                 (
                     'The player is already covered by a previous bet/raise.'
@@ -5023,10 +5012,7 @@ class State:
             if (
                     i != player_index
                     and self.statuses[i]
-                    and (
-                        self.stacks[i] + self.bets[i]
-                        > self._get_calling_to_amount()
-                    )
+                    and self.stacks[i] + self.bets[i] > calling_to_amount
             ):
                 break
         else:

@@ -19,6 +19,7 @@ from pokerkit.games import (
     NoLimitShortDeckHoldem,
     NoLimitTexasHoldem,
     Numeral211Holdem,
+    PotLimitOmahaHoldem,
     RhodeIslandHoldem,
 )
 from pokerkit.hands import KuhnPokerHand, StandardHighHand
@@ -1965,6 +1966,80 @@ class StateTestCase(TestCase):
         self.assertEqual(state.actor_index, 0)
         self.assertEqual(state.checking_or_calling_amount, 4)
         self.assertFalse(state.can_complete_bet_or_raise_to())
+
+    def test_cumulative_short_all_ins(self) -> None:
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (10000, 600, 10000, 420, 520),
+            5,
+        )
+
+        state.complete_bet_or_raise_to(300)
+        state.complete_bet_or_raise_to(420)
+        state.complete_bet_or_raise_to(520)
+        state.check_or_call()
+        state.check_or_call()
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 220)
+        self.assertTrue(state.can_complete_bet_or_raise_to())
+
+        state = NoLimitTexasHoldem.create_state(
+            tuple(Automation),
+            True,
+            0,
+            (50, 100),
+            100,
+            (10000, 600, 10000, 420, 520),
+            5,
+        )
+
+        state.complete_bet_or_raise_to(300)
+        state.complete_bet_or_raise_to(420)
+        state.complete_bet_or_raise_to(520)
+        state.check_or_call()
+        state.complete_bet_or_raise_to(600)
+        self.assertEqual(state.actor_index, 2)
+        self.assertEqual(state.checking_or_calling_amount, 300)
+        self.assertTrue(state.can_complete_bet_or_raise_to())
+        self.assertEqual(
+            state.min_completion_betting_or_raising_to_amount,
+            800,
+        )
+
+        state.check_or_call()
+        self.assertEqual(state.actor_index, 0)
+        self.assertEqual(state.checking_or_calling_amount, 80)
+        self.assertFalse(state.can_complete_bet_or_raise_to())
+
+    def test_call_between_short_all_ins(self) -> None:
+        for game in (NoLimitTexasHoldem, PotLimitOmahaHoldem):
+            with self.subTest(game=game):
+                state = game.create_state(
+                    tuple(Automation),
+                    True,
+                    0,
+                    (50, 100),
+                    100,
+                    (240, 5000, 160, 5000, 200, 220),
+                    6,
+                )
+
+                state.complete_bet_or_raise_to(160)
+                state.check_or_call()
+                state.complete_bet_or_raise_to(200)
+                state.complete_bet_or_raise_to(220)
+                state.complete_bet_or_raise_to(240)
+                state.check_or_call()
+
+                # The first 60 was already included in this player's call.
+                self.assertEqual(state.actor_index, 3)
+                self.assertEqual(state.checking_or_calling_amount, 80)
+                self.assertFalse(state.can_complete_bet_or_raise_to())
+                self.assertRaises(ValueError, state.complete_bet_or_raise_to)
 
 
 if __name__ == '__main__':
