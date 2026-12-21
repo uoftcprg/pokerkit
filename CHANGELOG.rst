@@ -58,6 +58,7 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 
 **Bugfixes**
 
+- In no-limit and pot-limit games, a short opening bet or first raise no longer reopens betting for players who already checked or called (2024 WSOP Tournament Rule 96).
 - Burn the chips (with a warning) instead of raising an ``AssertionError`` when every player eligible for a side pot has folded.
 - When non-standard folds leave a single player who is all-in for less than a folded player's bet, collect the player's bet so that they are awarded the pot they are eligible for, instead of having it burned.
 - Fix an ``AssertionError`` when a player mucks at an all-in showdown held before the runout and only one live hand remains. The rest of the board is dealt as usual.

@@ -4273,8 +4273,9 @@ class State:
     )
     """The consecutive short all-in amounts.
 
-    This is used to track whether successive non-full wagers combine to
-    form a full one, in which case a new betting round is started.
+    This list is cleared when the wagers add up to a full raise.
+    In no-limit and pot-limit games, whether betting reopens depends
+    on how much each player faces since their last action.
     """
 
     def _setup_betting(self) -> None:
@@ -5239,10 +5240,14 @@ class State:
 
         self.opener_index = player_index
 
-        if (
-                completion_betting_or_raising_amount
-                >= self.completion_betting_or_raising_amount
-        ):
+        # Even the first raise must meet the street minimum to reopen
+        # betting in no-limit and pot-limit (WSOP Tournament Rule 96).
+        if self.betting_structure == BettingStructure.FIXED_LIMIT:
+            full_raise_amount = self.completion_betting_or_raising_amount
+        else:
+            full_raise_amount = self._get_full_raise_amount()
+
+        if completion_betting_or_raising_amount >= full_raise_amount:
             self.acted_player_indices.clear()
             self.acted_player_indices.add(player_index)
 
@@ -5259,10 +5264,7 @@ class State:
                 completion_betting_or_raising_amount,
             )
 
-        if (
-                sum(self.consecutive_short_all_in_amounts)
-                >= self.completion_betting_or_raising_amount
-        ):
+        if sum(self.consecutive_short_all_in_amounts) >= full_raise_amount:
             self.consecutive_short_all_in_amounts.clear()
 
         operation = CompletionBettingOrRaisingTo(
