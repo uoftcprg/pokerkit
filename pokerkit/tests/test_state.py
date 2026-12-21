@@ -19,6 +19,7 @@ from pokerkit.games import (
     NoLimitShortDeckHoldem,
     NoLimitTexasHoldem,
     Numeral211Holdem,
+    PotLimitOmahaHoldem,
     RhodeIslandHoldem,
 )
 from pokerkit.hands import KuhnPokerHand, StandardHighHand
@@ -2060,6 +2061,32 @@ class StateTestCase(TestCase):
         self.assertEqual(state.actor_index, 2)
         self.assertEqual(state.checking_or_calling_amount, 175)
         self.assertTrue(state.can_complete_bet_or_raise_to(375))
+
+    def test_short_all_in_after_calling_a_short_first_raise(self) -> None:
+        for game in (NoLimitTexasHoldem, PotLimitOmahaHoldem):
+            with self.subTest(game=game):
+                state = game.create_state(
+                    tuple(Automation),
+                    True,
+                    0,
+                    (50, 100),
+                    100,
+                    (251, 5000, 157, 5000, 5000),
+                    5,
+                )
+
+                state.complete_bet_or_raise_to(157)
+                state.check_or_call()
+                state.fold()
+                state.complete_bet_or_raise_to(251)
+                state.check_or_call()
+
+                self.assertEqual(state.actor_index, 3)
+                self.assertEqual(state.checking_or_calling_amount, 94)
+                self.assertIsNone(
+                    state.min_completion_betting_or_raising_to_amount,
+                )
+                self.assertFalse(state.can_complete_bet_or_raise_to(351))
 
     def test_all_in_showdown_muck(self) -> None:
         for order in ((1, 2), (2, 1)):

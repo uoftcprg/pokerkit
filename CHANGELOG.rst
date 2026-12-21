@@ -58,6 +58,7 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 
 **Bugfixes**
 
+- In no-limit and pot-limit games, a short opening bet or first raise no longer reopens betting for players who already checked or called (2024 WSOP Tournament Rule 96).
 - Burn the chips (with a warning) instead of raising an ``AssertionError`` when every player eligible for a side pot has folded.
 - When non-standard folds leave a single player who is all-in for less than a folded player's bet, collect the player's bet so that they are awarded the pot they are eligible for, instead of having it burned.
 - Fix an ``AssertionError`` when a player mucks at an all-in showdown held before the runout and only one live hand remains. The rest of the board is dealt as usual.
@@ -66,7 +67,6 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 - ``pokerkit.notation.HandHistory.from_game_state`` no longer merges the cards of different boards (or runouts) into one board dealing action, which could not be parsed back.
 - Fix ``pokerkit.analysis.calculate_icm()`` returning zero for every player when there are more payouts than players. The payouts beyond the number of players are ignored.
 - Fix ``pokerkit.analysis.calculate_icm()`` returning zero for every player, or raising a ``ZeroDivisionError``, when a player without chips must finish in a paid place. The players without chips finish behind the others, in a uniformly random order.
-- A no-limit or pot-limit raise that is smaller than the street's minimum, when it is the first of the street, no longer counts as a full raise. Players who already acted cannot raise over it, as in Rule 47 of the TDA rules and Rule 96 of the 2024 WSOP Tournament Rules. Short all-ins that add up to a full raise reopen the betting for everyone who acted before them.
 
 Version 0.7.8 (November 20, 2026)
 ---------------------------------

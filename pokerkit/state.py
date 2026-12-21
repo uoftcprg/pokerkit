@@ -4273,8 +4273,9 @@ class State:
     )
     """The consecutive short all-in amounts.
 
-    This is used to track whether successive non-full wagers combine to
-    form a full one, in which case a new betting round is started.
+    This list is cleared when the wagers add up to a full raise.
+    In no-limit and pot-limit games, whether betting reopens depends
+    on how much each player faces since their last action.
     """
 
     def _setup_betting(self) -> None:
@@ -4446,30 +4447,6 @@ class State:
             self.all_in_status = True
 
         self._begin_bet_collection()
-
-    def _get_full_raise_amount(self) -> int:
-        # The size a bet or raise must reach to count as a *full* one.
-        #
-        # ``completion_betting_or_raising_amount`` is the largest raise so far
-        # and is 0 at the start of every street, so on its own the first raise
-        # of a street, however small, looks full. The street's minimum is the
-        # floor: a first all-in below it is short and must not reopen the
-        # betting for players who already acted (TDA Rule 47A, WSOP Rule 96).
-        #
-        # No-limit and pot-limit only. Fixed-limit has its own half-bet rule,
-        # and stud's completion is measured against the bring-in.
-        assert self.street is not None
-
-        if (
-                self.betting_structure == BettingStructure.POT_LIMIT
-                or self.betting_structure == BettingStructure.NO_LIMIT
-        ):
-            return max(
-                self.completion_betting_or_raising_amount,
-                self.street.min_completion_betting_or_raising_amount,
-            )
-
-        return self.completion_betting_or_raising_amount
 
     def _pop_actor_index(self) -> int:
         actor_index = self.actor_indices.popleft()
@@ -4845,6 +4822,14 @@ class State:
 
         return operation
 
+    def _get_full_raise_amount(self) -> int:
+        assert self.street is not None
+
+        return max(
+            self.completion_betting_or_raising_amount,
+            self.street.min_completion_betting_or_raising_amount,
+        )
+
     @property
     def min_completion_betting_or_raising_to_amount(self) -> int | None:
         """Return the minimum completion, betting, or raising to amount.
@@ -4857,12 +4842,7 @@ class State:
         except (ValueError, UserWarning):
             return None
 
-        assert self.street is not None
-
-        amount = max(
-            self.completion_betting_or_raising_amount,
-            self.street.min_completion_betting_or_raising_amount,
-        )
+        amount = self._get_full_raise_amount()
 
         if not self.completion_status:
             amount += self._get_calling_to_amount()
@@ -4963,20 +4943,8 @@ class State:
         assert self.street is not None
 
         if (
-                self.checking_or_calling_amount is not None
-                and (
-                    self.betting_structure == BettingStructure.POT_LIMIT
-                    or self.betting_structure == BettingStructure.NO_LIMIT
-                )
-                and (
-                    self.checking_or_calling_amount
-                    < self.completion_betting_or_raising_amount
-                )
-        ):
-            raise ValueError('Short all-in cannot be raised.')
-        elif (
-                self.checking_or_calling_amount is not None
-                and self.betting_structure == BettingStructure.FIXED_LIMIT
+                self.betting_structure == BettingStructure.FIXED_LIMIT
+                and self.checking_or_calling_amount is not None
                 and (
                     2 * self.checking_or_calling_amount
                     < self.completion_betting_or_raising_amount
@@ -4998,17 +4966,18 @@ class State:
 
         assert player_index is not None
 
+        # Only count increases since this player's last action. Players
+        # who called between short all-ins face different amounts.
+        calling_to_amount = self._get_calling_to_amount()
+        calling_amount = calling_to_amount - self.bets[player_index]
+
         if (
-                self.consecutive_short_all_in_amounts
+                player_index in self.acted_player_indices
                 and (
                     self.betting_structure == BettingStructure.POT_LIMIT
                     or self.betting_structure == BettingStructure.NO_LIMIT
                 )
-                and (
-                    sum(self.consecutive_short_all_in_amounts)
-                    < self._get_full_raise_amount()
-                )
-                and player_index in self.acted_player_indices
+                and calling_amount < self._get_full_raise_amount()
         ):
             raise ValueError(
                 (
@@ -5031,10 +5000,7 @@ class State:
                     ' of a non-half-bet all-in wager'
                 ),
             )
-        elif (
-                self.stacks[player_index]
-                <= self._get_calling_to_amount() - self.bets[player_index]
-        ):
+        elif self.stacks[player_index] <= calling_amount:
             raise ValueError(
                 (
                     'The player is already covered by a previous bet/raise.'
@@ -5047,10 +5013,7 @@ class State:
             if (
                     i != player_index
                     and self.statuses[i]
-                    and (
-                        self.stacks[i] + self.bets[i]
-                        > self._get_calling_to_amount()
-                    )
+                    and self.stacks[i] + self.bets[i] > calling_to_amount
             ):
                 break
         else:
@@ -5277,7 +5240,12 @@ class State:
 
         self.opener_index = player_index
 
-        full_raise_amount = self._get_full_raise_amount()
+        # Even the first raise must meet the street minimum to reopen
+        # betting in no-limit and pot-limit (WSOP Tournament Rule 96).
+        if self.betting_structure == BettingStructure.FIXED_LIMIT:
+            full_raise_amount = self.completion_betting_or_raising_amount
+        else:
+            full_raise_amount = self._get_full_raise_amount()
 
         if completion_betting_or_raising_amount >= full_raise_amount:
             self.acted_player_indices.clear()
@@ -5296,17 +5264,8 @@ class State:
                 completion_betting_or_raising_amount,
             )
 
-        if (
-                sum(self.consecutive_short_all_in_amounts)
-                >= self._get_full_raise_amount()
-        ):
-            # Short all-ins that add up to a full raise reopen the betting
-            # like one, for everyone who acted before them. Clearing only the
-            # pool let the next short all-in, which starts a new pool, shut
-            # those players out again.
+        if sum(self.consecutive_short_all_in_amounts) >= full_raise_amount:
             self.consecutive_short_all_in_amounts.clear()
-            self.acted_player_indices.clear()
-            self.acted_player_indices.add(player_index)
 
         operation = CompletionBettingOrRaisingTo(
             player_index,
