@@ -61,6 +61,7 @@ This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now 
 - Burn the chips (with a warning) instead of raising an ``AssertionError`` when every player eligible for a side pot has folded.
 - When non-standard folds leave a single player who is all-in for less than a folded player's bet, collect the player's bet so that they are awarded the pot they are eligible for, instead of having it burned.
 - Fix an ``AssertionError`` when a player mucks at an all-in showdown held before the runout and only one live hand remains. The rest of the board is dealt as usual.
+- Keep the main pot and side pots separate when a hand is mucked or killed at showdown so that each pot awards its own odd chips (Rules 73 and 74).
 - Fix ``pokerkit.notation.HandHistory.from_ipoker_network()`` parsing the winnings of every player as ``0``.
 - Fix ``pokerkit.notation.HandHistory.from_pokerstars()`` and ``pokerkit.notation.HandHistory.from_full_tilt_poker()`` parsing the winnings of winners in the blinds or on the button, and of every winner at a showdown, as ``0``.
 - ``pokerkit.notation.HandHistory.from_game_state`` no longer merges the cards of different boards (or runouts) into one board dealing action, which could not be parsed back.

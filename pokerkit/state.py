@@ -2954,6 +2954,9 @@ class State:
                 contributions[i] -= ante
                 pending_contributions[i] -= ante
 
+        # Hands mucked or killed at showdown lose eligibility, but their
+        # all-ins still separate pots (2024 WSOP Tournament Rules, Rule 74).
+        statuses = self._showdown_statuses or self.statuses
         previous_contribution = 0
         pots = list[Pot]()
 
@@ -2965,10 +2968,7 @@ class State:
                     amount += contribution - previous_contribution
 
             for i in self.player_indices:
-                if (
-                        pending_contributions[i] >= contribution
-                        and self.statuses[i]
-                ):
+                if pending_contributions[i] >= contribution and statuses[i]:
                     player_indices.append(i)
 
             while pots and pots[-1].player_indices == tuple(player_indices):
@@ -2982,6 +2982,12 @@ class State:
 
             amount = 0
             previous_contribution = contribution
+
+        if self._showdown_statuses:
+            for pot in pots:
+                pot.player_indices = tuple(
+                    i for i in pot.player_indices if self.statuses[i]
+                )
 
         yield from pots
 
@@ -5317,6 +5323,7 @@ class State:
     It is ``True`` if everyone had a chance to select the number of
     runouts.
     """
+    _showdown_statuses: tuple[bool, ...] = field(default=(), init=False)
     showdown_indices: deque[int] = field(default_factory=deque, init=False)
     """The showdown indices.
 
@@ -5333,6 +5340,9 @@ class State:
         assert not any(self.runout_count_selector_statuses)
         assert not self.showdown_indices
         assert self.street_index is not None
+
+        if not self._showdown_statuses:
+            self._showdown_statuses = tuple(self.statuses)
 
         if (
                 not self.runout_count_selection_flag
