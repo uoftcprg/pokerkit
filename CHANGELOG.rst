@@ -4,8 +4,8 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
-Version 0.7.9 (Planned)
------------------------
+Version 0.7.9 (December 21, 2026)
+---------------------------------
 
 This update makes PokerKit follow the 2024 WSOP Tournament Rules, which are now tested in ``pokerkit/tests/test_rules.py``.
 
