@@ -11,7 +11,7 @@ from pokerkit.games import (
     NoLimitTexasHoldem,
 )
 from pokerkit.notation import HandHistory
-from pokerkit.state import Automation
+from pokerkit.state import Automation, BoardDealing, HoleDealing
 
 
 class HandHistoryTestCase(TestCase):
@@ -850,6 +850,40 @@ class HandHistoryTestCase(TestCase):
                 ':MrOrange|Hattori|MrBlue|Pluribus|Budd|MrWhite'
             ),
         )
+
+    def test_dealing_commentary(self) -> None:
+        hh = HandHistory.loads(
+            '''
+variant = 'NT'
+ante_trimming_status = true
+antes = [0, 0]
+blinds_or_straddles = [1, 2]
+min_bet = 2
+starting_stacks = [200, 200]
+actions = [
+  'd dh p1 AcAs # pocket aces',
+  'd dh p2 7h6h',
+  'p2 cc',
+  'p1 cc',
+  'd db Jc3d5c # flop',
+  'p1 cc',
+  'p2 cc',
+]
+''',
+        )
+        operations = tuple(hh)[-1].operations
+        hole_dealings = [
+            operation for operation in operations
+            if isinstance(operation, HoleDealing)
+        ]
+        board_dealings = [
+            operation for operation in operations
+            if isinstance(operation, BoardDealing)
+        ]
+
+        self.assertEqual(hole_dealings[0].commentary, 'pocket aces')
+        self.assertEqual(len(board_dealings), 1)
+        self.assertEqual(board_dealings[0].commentary, 'flop')
 
 
 if __name__ == '__main__':

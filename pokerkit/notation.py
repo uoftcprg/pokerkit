@@ -1464,7 +1464,7 @@ def parse_action(
 
     match words:
         case 'd', 'db', cards:
-            state.deal_board(cards)
+            state.deal_board(cards, commentary=commentary)
         case 'd', 'dh', player, cards:
             state.deal_hole(
                 cards,
