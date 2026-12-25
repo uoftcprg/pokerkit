@@ -885,6 +885,60 @@ actions = [
         self.assertEqual(len(board_dealings), 1)
         self.assertEqual(board_dealings[0].commentary, 'flop')
 
+    def test_from_game_state_dealing_commentary(self) -> None:
+        game = NoLimitTexasHoldem(
+            (
+                Automation.ANTE_POSTING,
+                Automation.BET_COLLECTION,
+                Automation.BLIND_OR_STRADDLE_POSTING,
+            ),
+            True,
+            0,
+            (1, 2),
+            2,
+        )
+        state = game(200, 2)
+
+        state.deal_hole('Ac', 0)
+        ace = state.deal_hole('As', 0, commentary='second ace')
+        state.deal_hole('7h', 1)
+        state.deal_hole('6h', 1)
+        state.check_or_call()
+        state.check_or_call()
+        state.burn_card('??')
+        state.deal_board('Jc')
+        middle = state.deal_board('3d', commentary='middle card')
+        state.deal_board('5c')
+
+        for compress in (False, True):
+            with self.subTest(compression_status=compress):
+                hh = HandHistory.from_game_state(game, state, compress)
+                plain = ['d dh p2 7h6h'] if compress else [
+                    'd dh p2 7h',
+                    'd dh p2 6h',
+                ]
+
+                self.assertEqual(
+                    hh.actions,
+                    [
+                        'd dh p1 Ac',
+                        'd dh p1 As # second ace',
+                        *plain,
+                        'p2 cc',
+                        'p1 cc',
+                        'd db Jc',
+                        'd db 3d # middle card',
+                        'd db 5c',
+                    ],
+                )
+
+                replay = tuple(HandHistory.loads(hh.dumps()))[-1]
+
+                self.assertEqual(
+                    [op for op in replay.operations if op.commentary],
+                    [ace, middle],
+                )
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover
