@@ -4,6 +4,13 @@ Changelog
 
 All notable changes to this project will be documented in this file.
 
+Version 0.7.10 (Planned)
+------------------------
+
+**Bugfixes**
+
+- ``pokerkit.notation.parse_action()`` now preserves commentary on board dealing actions (``d db``).
+
 Version 0.7.9 (December 21, 2026)
 ---------------------------------
 
