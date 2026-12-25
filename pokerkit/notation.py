@@ -664,55 +664,66 @@ class HandHistory(Iterable[State]):
     ) -> HandHistory:
         """Create a hand history from game state.
 
+        Deals with commentary remain separate actions even when
+        consecutive deals are compressed.
+
         :param game: The game.
         :param state: The state.
         :param compression_status: The compression status.
         :param kwargs: The metadata.
         :return: The hand history.
         """
-        action: str | None
+
+        def dealing_action(
+                cards: Iterable[Card],
+                player_index: int | None = None,
+        ) -> str:
+            if player_index is None:
+                prefix = 'd db'
+            else:
+                prefix = f'd dh p{player_index + 1}'
+
+            return prefix + ' ' + ''.join(map(repr, cards))
 
         def append_dealing_actions() -> None:
-            nonlocal action
+            for player_index, cards in sorted(hole_cards.items()):
+                actions.append(dealing_action(cards, player_index))
 
-            for player_index in sorted(hole_cards):
-                if hole_cards[player_index]:
-                    action = (
-                        f'd dh p{player_index + 1} '
-                        + ''.join(map(repr, hole_cards[player_index]))
-                    )
-
-                    actions.append(action.strip())
-                    hole_cards[player_index].clear()
+            hole_cards.clear()
 
             if board_cards:
-                action = 'd db ' + ''.join(map(repr, board_cards))
-
-                actions.append(action.strip())
+                actions.append(dealing_action(board_cards))
                 board_cards.clear()
 
+        action: str | None
         variant = cls.variants[type(game)]
         actions = []
         hole_cards = defaultdict[int, list[Card]](list)
         board_cards = list[Card]()
 
         for operation in state.operations:
-            if (
-                    not compression_status
-                    or not isinstance(operation, HoleDealing | BoardDealing)
-            ):
-                append_dealing_actions()
+            if compression_status and operation.commentary is None:
+                if isinstance(operation, HoleDealing):
+                    hole_cards[operation.player_index].extend(operation.cards)
+
+                    continue
+                elif (
+                        isinstance(operation, BoardDealing)
+                        and state.board_count == 1
+                ):
+                    board_cards.extend(operation.cards)
+
+                    continue
+
+            append_dealing_actions()
+
             if isinstance(operation, BoardDealing):
-                if state.board_count > 1:  # one action per board
-                    append_dealing_actions()
-
-                board_cards.extend(operation.cards)
-
-                action = None
+                action = dealing_action(operation.cards)
             elif isinstance(operation, HoleDealing):
-                hole_cards[operation.player_index].extend(operation.cards)
-
-                action = None
+                action = dealing_action(
+                    operation.cards,
+                    operation.player_index,
+                )
             elif isinstance(operation, StandingPatOrDiscarding):
                 action = (
                     f'p{operation.player_index + 1} sd '
