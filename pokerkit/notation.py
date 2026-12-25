@@ -673,6 +673,7 @@ class HandHistory(Iterable[State]):
         :param kwargs: The metadata.
         :return: The hand history.
         """
+
         def dealing_action(
                 cards: Iterable[Card],
                 player_index: int | None = None,
