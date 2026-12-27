@@ -555,29 +555,29 @@ def calculate_icm(
     payouts = tuple(payouts)
     chips = tuple(chips)
     chip_sum = sum(chips)
-    chip_count = sum(map(bool, chips))
-
-    if chip_count:
-        chip_percentages = [chip / chip_sum for chip in chips]
-    else:
-        chip_percentages = [0.0] * len(chips)
-
     icms = [0.0] * len(chips)
     payout_count = min(len(payouts), len(chips))
 
     for player_indices in permutations(range(len(chips)), payout_count):
         probability = 1.0
-        denominator = 1.0
-        remaining_chip_count = chip_count
+        denominator = chip_sum
 
         for i, player_index in enumerate(player_indices):
-            if not remaining_chip_count:
+            if not denominator:
                 probability /= len(chips) - i
             elif chips[player_index]:
-                chip_percentage = chip_percentages[player_index]
-                probability *= chip_percentage / denominator
-                denominator -= chip_percentage
-                remaining_chip_count -= 1
+                chip = chips[player_index]
+                probability *= chip / denominator
+                denominator -= chip
+
+                # Subtracting a dominant stack may round away the
+                # smaller stacks needed for the next place.
+                if denominator < chip and i + 1 < payout_count:
+                    placed = player_indices[:i + 1]
+                    denominator = sum(
+                        stack for j, stack in enumerate(chips)
+                        if j not in placed
+                    )
             else:
                 break
         else:
