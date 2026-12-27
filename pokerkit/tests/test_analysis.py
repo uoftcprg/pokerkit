@@ -555,6 +555,23 @@ class HandHistoryTestCase(TestCase):
                 sum((50, 30, 20)[:len(chips)]),
             )
 
+    def test_calculate_icm_unbalanced_chips(self) -> None:
+        for chips in ([10**16, 1], [1e16, 1.0]):
+            with self.subTest(chips=chips):
+                first, second = calculate_icm([50, 30], chips)
+
+                self.assertAlmostEqual(first, 50)
+                self.assertAlmostEqual(second, 30)
+
+        # The smaller stacks split second place in a 1:2 ratio.
+        for chips in ([1e16, 1.0, 2.0], [10**16, 1.0, 2]):
+            with self.subTest(chips=chips):
+                first, second, third = calculate_icm([50, 30], chips)
+
+                self.assertAlmostEqual(first, 50)
+                self.assertAlmostEqual(second, 10)
+                self.assertAlmostEqual(third, 20)
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover
