@@ -564,11 +564,13 @@ class HandHistoryTestCase(TestCase):
                 self.assertAlmostEqual(second, 30)
 
         # The smaller stacks split second place in a 1:2 ratio.
-        first, second, third = calculate_icm([50, 30], [1e16, 1.0, 2.0])
+        for chips in ([1e16, 1.0, 2.0], [10**16, 1.0, 2]):
+            with self.subTest(chips=chips):
+                first, second, third = calculate_icm([50, 30], chips)
 
-        self.assertAlmostEqual(first, 50)
-        self.assertAlmostEqual(second, 10)
-        self.assertAlmostEqual(third, 20)
+                self.assertAlmostEqual(first, 50)
+                self.assertAlmostEqual(second, 10)
+                self.assertAlmostEqual(third, 20)
 
 
 if __name__ == '__main__':

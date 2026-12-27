@@ -555,6 +555,7 @@ def calculate_icm(
     payouts = tuple(payouts)
     chips = tuple(chips)
     chip_sum = sum(chips)
+    integer_chip_sum = isinstance(chip_sum, int)
     icms = [0.0] * len(chips)
     payout_count = min(len(payouts), len(chips))
 
@@ -570,9 +571,13 @@ def calculate_icm(
                 probability *= chip / denominator
                 denominator -= chip
 
-                # Subtracting a dominant stack may round away the
-                # smaller stacks needed for the next place.
-                if denominator < chip and i + 1 < payout_count:
+                # Integer subtraction is exact. With floats, subtracting
+                # a dominant stack may round away the smaller stacks.
+                if (
+                        not integer_chip_sum
+                        and denominator < chip
+                        and i + 1 < payout_count
+                ):
                     placed = player_indices[:i + 1]
                     denominator = sum(
                         stack for j, stack in enumerate(chips)
