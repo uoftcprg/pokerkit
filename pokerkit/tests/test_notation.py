@@ -33,7 +33,6 @@ class HandHistoryTestCase(TestCase):
                     Automation.ANTE_POSTING,
                     Automation.BET_COLLECTION,
                     Automation.BLIND_OR_STRADDLE_POSTING,
-                    Automation.CARD_BURNING,
                     Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
                     Automation.HAND_KILLING,
                     Automation.CHIPS_PUSHING,
@@ -53,8 +52,11 @@ class HandHistoryTestCase(TestCase):
             while state.actor_index is not None:
                 state.check_or_call()
 
+            state.burn_card('??')
             state.deal_board('2h3h7s')
+            state.burn_card('??')
             state.deal_board('8s')
+            state.burn_card('??')
             state.deal_board('9s')
 
             self.assertFalse(state.status)
