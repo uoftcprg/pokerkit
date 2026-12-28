@@ -23,6 +23,53 @@ class HandHistoryTestCase(TestCase):
     def tearDownClass(cls) -> None:
         resetwarnings()
 
+    def test_ante_trimming_status(self) -> None:
+        for ante_trimming_status, stacks in (
+                (True, [6, 6, 0]),
+                (False, [8, 4, 0]),
+        ):
+            game = NoLimitTexasHoldem(
+                (
+                    Automation.ANTE_POSTING,
+                    Automation.BET_COLLECTION,
+                    Automation.BLIND_OR_STRADDLE_POSTING,
+                    Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+                    Automation.HAND_KILLING,
+                    Automation.CHIPS_PUSHING,
+                    Automation.CHIPS_PULLING,
+                ),
+                ante_trimming_status,
+                3,
+                (1, 2),
+                2,
+            )
+            state = game((2, 5, 5), 3)
+
+            state.deal_hole('AcAd')
+            state.deal_hole('KcKd')
+            state.deal_hole('QcQd')
+
+            while state.actor_index is not None:
+                state.check_or_call()
+
+            state.burn_card('??')
+            state.deal_board('2h3h7s')
+            state.burn_card('??')
+            state.deal_board('8s')
+            state.burn_card('??')
+            state.deal_board('9s')
+
+            self.assertFalse(state.status)
+            self.assertEqual(state.stacks, stacks)
+
+            hh = HandHistory.from_game_state(game, state)
+
+            self.assertEqual(hh.ante_trimming_status, ante_trimming_status)
+
+            hh = HandHistory.loads(hh.dumps())
+
+            self.assertEqual(tuple(hh)[-1].stacks, stacks)
+
     def test_user_fields(self) -> None:
         game = FixedLimitTexasHoldem(
             (

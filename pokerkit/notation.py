@@ -778,6 +778,8 @@ class HandHistory(Iterable[State]):
                 inf if count is None else count,
             )
 
+        kwargs.setdefault('ante_trimming_status', state.ante_trimming_status)
+
         for name in cls.rule_field_names:
             if getattr(state, name):
                 kwargs.setdefault(name, True)
