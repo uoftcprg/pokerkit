@@ -11,6 +11,8 @@ Version 0.7.10 (Planned)
 
 - ``pokerkit.notation.parse_action()`` now preserves commentary on board dealing actions (``d db``).
 - ``pokerkit.notation.HandHistory.from_game_state()`` now keeps the ante trimming status of the state. It was always written as ``false``.
+- ``pokerkit.notation.HandHistory.from_pokerstars()`` now reads the antes of tournament hands. It also accepts comma-separated thousands in chip amounts.
+- Hand history parsers now distinguish short all-in antes from non-uniform antes when calculating pots.
 
 Version 0.7.9 (December 21, 2026)
 ---------------------------------
