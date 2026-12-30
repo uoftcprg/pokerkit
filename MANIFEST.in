@@ -1,0 +1,2 @@
+graft pokerkit/tests
+global-exclude *.py[cod] __pycache__

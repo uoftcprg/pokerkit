@@ -61,7 +61,7 @@ setup(
         'Source': 'https://github.com/uoftcprg/pokerkit',
         'Tracker': 'https://github.com/uoftcprg/pokerkit/issues',
     },
-    packages=find_packages(),
+    packages=find_packages(exclude=('pokerkit.tests', 'pokerkit.tests.*')),
     python_requires='>=3.11',
     package_data={'pokerkit': ['py.typed']},
 )
