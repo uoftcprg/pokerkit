@@ -9,6 +9,7 @@ Version 0.7.10 (Planned)
 
 **Bugfixes**
 
+- Hand history parsers now preserve the time zone in ``HandHistory.time_zone`` without emitting an unexpected-field warning.
 - ``pokerkit.notation.parse_action()`` now preserves commentary on board dealing actions (``d db``).
 - ``pokerkit.notation.HandHistory.from_game_state()`` now keeps the ante trimming status of the state. It was always written as ``false``.
 
