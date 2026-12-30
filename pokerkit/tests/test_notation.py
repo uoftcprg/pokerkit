@@ -917,6 +917,51 @@ Alice: folds
             ),
         )
 
+    def test_from_pokerstars_short_big_blind(self) -> None:
+        # The big blind can only post 40. The other players still
+        # have to call 150 or raise to at least 300.
+        for action, call, amount in (
+                ('calls 150', 75, 150),
+                ('raises 150 to 300', 225, 300),
+        ):
+            with self.subTest(action=action):
+                hh, = HandHistory.from_pokerstars(
+                    f"""PokerStars Hand #1: Tournament #2, $10+$1 USD \
+Hold'em No Limit - Level V (75/150)
+Table '2 1' 9-max Seat #1 is the button
+Seat 1: Alice (2000 in chips)
+Seat 2: Bob (2500 in chips)
+Seat 3: Carol (40 in chips)
+Bob: posts small blind 75
+Carol: posts big blind 40 and is all-in
+*** HOLE CARDS ***
+Alice: {action}
+Bob: calls {call}
+*** FLOP *** [Ah 7c 2d]
+Bob: checks
+Alice: checks
+*** TURN *** [Ah 7c 2d] [8s]
+Bob: checks
+Alice: checks
+*** RIVER *** [Ah 7c 2d 8s] [9s]
+Bob: checks
+Alice: checks
+*** SHOW DOWN ***
+Alice: shows [As Ac] (three of a kind, Aces)
+Bob: shows [Kc Kd] (a pair of Kings)
+Carol: shows [Qc Qd] (a pair of Queens)
+""",
+                    error_status=True,
+                )
+
+                self.assertEqual(hh.min_bet, 150)
+                self.assertEqual(hh.blinds_or_straddles, [75, 150, 0])
+                self.assertTrue(hh.full_blind_or_straddle_status)
+                self.assertEqual(
+                    tuple(HandHistory.loads(hh.dumps()))[-1].stacks,
+                    [2500 - amount, 0, 2040 + amount],
+                )
+
     def test_dealing_commentary(self) -> None:
         hh = HandHistory.loads(
             '''

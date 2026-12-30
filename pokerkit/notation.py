@@ -1650,6 +1650,27 @@ class REParser(Parser, ABC):
             seats,
         )
 
+        full_blind_or_straddle_status = False
+        big_blind = self._parse_big_blind(s, parse_value, players)
+
+        if big_blind is not None:
+            player, amount = big_blind
+            posted = parsed_blinds_or_straddles[player]
+            remaining = parsed_starting_stacks[player] - parsed_antes[player]
+
+            if posted == remaining < amount:
+                # The state caps the actual post at the remaining stack.
+                # Calls and raises still use the full big blind.
+                parsed_blinds_or_straddles[player] = amount
+                full_blind_or_straddle_status = True
+
+        actions = self._parse_actions(
+            s,
+            parse_value,
+            players,
+            parsed_blinds_or_straddles,
+        )
+
         for player in players[2:]:
             parsed_blinds_or_straddles[player] = (
                 -parsed_blinds_or_straddles[player]
@@ -1677,13 +1698,13 @@ class REParser(Parser, ABC):
         starting_stacks = list(
             map(parsed_starting_stacks.__getitem__, players),
         )
-        actions = self._parse_actions(s, parse_value, players)
         hh = HandHistory(
             variant=variant,
             ante_trimming_status=ante_trimming_status,
             antes=antes,
             blinds_or_straddles=blinds_or_straddles,
             min_bet=max(blinds_or_straddles[:2]),
+            full_blind_or_straddle_status=full_blind_or_straddle_status,
             starting_stacks=starting_stacks,
             actions=actions,
         )
@@ -1775,6 +1796,14 @@ class REParser(Parser, ABC):
 
         return blinds_or_straddles
 
+    def _parse_big_blind(
+            self,
+            s: str,
+            parse_value: Callable[[str], int],
+            players: Sequence[str],
+    ) -> tuple[str, int] | None:
+        return None
+
     def _parse_starting_stacks(
             self,
             s: str,
@@ -1817,6 +1846,7 @@ class REParser(Parser, ABC):
             s: str,
             parse_value: Callable[[str], int],
             players: Sequence[str],
+            blinds_or_straddles: dict[str, int],
     ) -> list[str]:
 
         def format_player(m: Match[str]) -> str:
@@ -1825,14 +1855,17 @@ class REParser(Parser, ABC):
             return f'p{player_index + 1}'
 
         bets = defaultdict(int)
+
+        for i, player in enumerate(players, 1):
+            if player in blinds_or_straddles:
+                bets[f'p{i}'] = blinds_or_straddles[player]
+
         actions = []
 
         for line in s.splitlines():
             action = None
 
-            if m := search(self.BLIND_OR_STRADDLE_POSTING, line):
-                bets[format_player(m)] = parse_value(m['blind_or_straddle'])
-            elif m := search(self.HOLE_DEALING, line):
+            if m := search(self.HOLE_DEALING, line):
                 action = (
                     f'd dh {format_player(m)} {self._format_cards(m)}'
                 )
@@ -2663,6 +2696,13 @@ class PokerStarsParser(REParser):
         r'^PokerStars .+?(?=^\n{2,}|^Hand #|\Z)',
         DOTALL | MULTILINE,
     )
+    BIG_BLIND: ClassVar[Pattern[str]] = compile(
+        (
+            r" Hold'em No Limit (?:- Level \S+ )?"
+            r'\(\D?[0-9.,]+/\D?(?P<big_blind>[0-9.,]+)'
+        ),
+    )
+    """The big blind in the hand header."""
     FINAL_SEAT = compile(r'#(?P<final_seat>\d+) is the button')
     VARIANT = compile(r" (?P<variant>Hold'em No Limit) ")
     VARIANTS = {'Hold\'em No Limit': 'NT'}
@@ -2677,7 +2717,7 @@ class PokerStarsParser(REParser):
         (
             r'(?P<player>.+):'
             r' posts'
-            r' (small|big)'
+            r' (?P<blind>small|big)'
             r' blind'
             r' \D?(?P<blind_or_straddle>[0-9.,]+)'
         ),
@@ -2758,6 +2798,26 @@ class PokerStarsParser(REParser):
             add,
         ),
     }
+
+    def _parse_big_blind(
+            self,
+            s: str,
+            parse_value: Callable[[str], int],
+            players: Sequence[str],
+    ) -> tuple[str, int] | None:
+        m = search(self.BIG_BLIND, s.partition('\n')[0])
+
+        if m is None or len(players) < 2:
+            return None
+
+        amount = parse_value(m['big_blind'])
+
+        for post in finditer(self.BLIND_OR_STRADDLE_POSTING, s):
+            if post['blind'] == 'big':
+                return post['player'], amount
+
+        # A player who went all-in posting the ante has no blind line.
+        return players[0 if len(players) == 2 else 1], amount
 
 
 @dataclass
