@@ -4,7 +4,7 @@ notation related tools on PokerKit.
 
 from tomllib import loads
 from unittest import TestCase, main
-from warnings import resetwarnings, simplefilter
+from warnings import catch_warnings, resetwarnings, simplefilter
 
 from pokerkit.games import (
     FixedLimitTexasHoldem,
@@ -22,6 +22,25 @@ class HandHistoryTestCase(TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         resetwarnings()
+
+    def test_pokerstars_time_zone(self) -> None:
+        with catch_warnings(action='error'):
+            hh, = HandHistory.from_pokerstars(
+                """PokerStars Hand #1: Hold'em No Limit ($1/$2 USD) \
+- 2024/03/04 20:15:00 ET
+Table 'Example' 2-max Seat #1 is the button
+Seat 1: Alice ($200 in chips)
+Seat 2: Bob ($200 in chips)
+Alice: posts small blind $1
+Bob: posts big blind $2
+*** HOLE CARDS ***
+Alice: folds
+""",
+                error_status=True,
+            )
+
+            self.assertEqual(hh.time_zone, 'ET')
+            self.assertEqual(HandHistory.loads(hh.dumps()).time_zone, 'ET')
 
     def test_ante_trimming_status(self) -> None:
         for ante_trimming_status, stacks in (

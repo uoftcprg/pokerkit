@@ -1998,13 +1998,13 @@ class AbsolutePokerParser(REParser):
             r' -'
             r' (?P<year>\d+)-(?P<month>\d+)-(?P<day>\d+)'
             r' (?P<time>\d{1,2}:\d{2}:\d{2})'
-            r' \((?P<time_zone_abbreviation>\S+)\)'
+            r' \((?P<time_zone>\S+)\)'
         ),
     )
     """The datetime pattern."""
     VARIABLES = {
         'time': (DATETIME, parse_time),
-        'time_zone_abbreviation': (DATETIME, str),
+        'time_zone': (DATETIME, str),
         'day': (DATETIME, int),
         'month': (DATETIME, int),
         'year': (DATETIME, int),
@@ -2101,7 +2101,7 @@ class FullTiltPokerParser(REParser):
         (
             r' -'
             r' (?P<time>\d{1,2}:\d{2}:\d{2})'
-            r' (?P<time_zone_abbreviation>\S+)'
+            r' (?P<time_zone>\S+)'
             r' -'
             r' (?P<year>\d+)/(?P<month>\d+)/(?P<day>\d+)'
         ),
@@ -2109,7 +2109,7 @@ class FullTiltPokerParser(REParser):
     """The datetime pattern."""
     VARIABLES = {
         'time': (DATETIME, parse_time),
-        'time_zone_abbreviation': (DATETIME, str),
+        'time_zone': (DATETIME, str),
         'day': (DATETIME, int),
         'month': (DATETIME, int),
         'year': (DATETIME, int),
@@ -2472,14 +2472,14 @@ class OngameNetworkParser(REParser):
             r' (?P<month>\w+)'
             r' (?P<day>\d+)'
             r' (?P<time>\d{1,2}:\d{2}:\d{2})'
-            r' (?P<time_zone_abbreviation>\S+)'
+            r' (?P<time_zone>\S+)'
             r' (?P<year>\d+)'
         ),
     )
     """The datetime pattern."""
     VARIABLES = {
         'time': (DATETIME, parse_time),
-        'time_zone_abbreviation': (DATETIME, str),
+        'time_zone': (DATETIME, str),
         'day': (DATETIME, int),
         'month': (DATETIME, MONTHS.get),
         'year': (DATETIME, int),
@@ -2609,14 +2609,14 @@ class PartyPokerParser(REParser):
             r' (?P<month>\w+)'
             r' (?P<day>\d+),'
             r' (?P<time>\d{1,2}:\d{2}:\d{2})'
-            r' (?P<time_zone_abbreviation>\S+)'
+            r' (?P<time_zone>\S+)'
             r' (?P<year>\d+)'
         ),
     )
     """The datetime pattern."""
     VARIABLES = {
         'time': (DATETIME, parse_time),
-        'time_zone_abbreviation': (DATETIME, str),
+        'time_zone': (DATETIME, str),
         'day': (DATETIME, int),
         'month': (DATETIME, parse_month),
         'year': (DATETIME, int),
@@ -2723,13 +2723,13 @@ class PokerStarsParser(REParser):
             r' -'
             r' (?P<year>\d+)/(?P<month>\d+)/(?P<day>\d+)'
             r' (?P<time>\d{1,2}:\d{2}:\d{2})'
-            r' (?P<time_zone_abbreviation>\S+)'
+            r' (?P<time_zone>\S+)'
         ),
     )
     """The datetime pattern."""
     VARIABLES = {
         'time': (DATETIME, parse_time),
-        'time_zone_abbreviation': (DATETIME, str),
+        'time_zone': (DATETIME, str),
         'day': (DATETIME, int),
         'month': (DATETIME, int),
         'year': (DATETIME, int),
