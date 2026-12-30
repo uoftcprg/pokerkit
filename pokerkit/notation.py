@@ -1672,6 +1672,7 @@ class REParser(Parser, ABC):
         actions = self._parse_actions(s, parse_value, players)
         hh = HandHistory(
             variant=variant,
+            ante_trimming_status=sum(map(bool, antes)) > 1,
             antes=antes,
             blinds_or_straddles=blinds_or_straddles,
             min_bet=max(blinds_or_straddles[:2]),
@@ -2658,7 +2659,9 @@ class PokerStarsParser(REParser):
     VARIANT = compile(r" (?P<variant>Hold'em No Limit) ")
     VARIANTS = {'Hold\'em No Limit': 'NT'}
     SEATS = compile(r'Seat (?P<seat>\d+): (?P<player>.+) \(')
-    ANTE_POSTING = UNMATCHABLE_PATTERN
+    ANTE_POSTING = compile(
+        r'(?P<player>.+): posts the ante \D?(?P<ante>[0-9.]+)',
+    )
     BLIND_OR_STRADDLE_POSTING = compile(
         (
             r'(?P<player>.+):'

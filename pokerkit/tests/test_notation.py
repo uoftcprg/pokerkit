@@ -986,6 +986,98 @@ actions = [
                     [ace, middle],
                 )
 
+    def test_from_pokerstars_antes(self) -> None:
+        # An all-in for the whole stack, after the ante.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Tournament #2, $2.00+$2.00+$0.40 USD \
+Hold'em No Limit - Level XVIII (300/600) - 2016/07/29 16:25:05 ET
+Table '2 40' 9-max Seat #3 is the button
+Seat 1: Alice (22844 in chips)
+Seat 2: Bob (8240 in chips)
+Seat 3: Carol (8185 in chips)
+Seat 4: Dan (17912 in chips)
+Seat 5: Erin (50289 in chips)
+Alice: posts the ante 90
+Bob: posts the ante 90
+Carol: posts the ante 90
+Dan: posts the ante 90
+Erin: posts the ante 90
+Dan: posts small blind 300
+Erin: posts big blind 600
+*** HOLE CARDS ***
+Dealt to Bob [Jd Ac]
+Alice: raises 600 to 1200
+Bob: raises 6950 to 8150 and is all-in
+Carol: folds
+Dan: folds
+Erin: folds
+Alice: calls 6950
+*** FLOP *** [7h 2h 5s]
+*** TURN *** [7h 2h 5s] [5d]
+*** RIVER *** [7h 2h 5s 5d] [4d]
+*** SHOW DOWN ***
+Alice: shows [Qd Ah] (a pair of Fives)
+Bob: shows [Jd Ac] (a pair of Fives - lower kicker)
+Alice collected 17650 from pot
+*** SUMMARY ***
+Total pot 17650 | Rake 0
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(
+            hh.players,
+            ['Dan', 'Erin', 'Alice', 'Bob', 'Carol'],
+        )
+        self.assertEqual(hh.antes, [90] * 5)
+        self.assertEqual(
+            tuple(hh)[-1].stacks,
+            [17522, 49599, 22844 - 8240 + 17650, 0, 8095],
+        )
+
+    def test_from_pokerstars_short_ante(self) -> None:
+        # The last chips of Alice are less than the ante. She may only
+        # win that much of the antes of the others.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Tournament #2, $10+$1 USD \
+Hold'em No Limit - Level V (75/150) - 2024/03/04 20:15:00 ET
+Table '2 1' 9-max Seat #1 is the button
+Seat 1: Alice (15 in chips)
+Seat 2: Bob (2500 in chips)
+Seat 3: Carol (4000 in chips)
+Alice: posts the ante 15 and is all-in
+Bob: posts the ante 20
+Carol: posts the ante 20
+Bob: posts small blind 75
+Carol: posts big blind 150
+*** HOLE CARDS ***
+Bob: calls 75
+Carol: checks
+*** FLOP *** [Ah 7c 2d]
+Bob: checks
+Carol: checks
+*** TURN *** [Ah 7c 2d] [8s]
+Bob: checks
+Carol: checks
+*** RIVER *** [Ah 7c 2d 8s] [9s]
+Bob: checks
+Carol: checks
+*** SHOW DOWN ***
+Bob: shows [Kc Kd] (a pair of Kings)
+Carol: shows [Qc Qd] (a pair of Queens)
+Bob collected 310 from side pot
+Alice: shows [As Ac] (three of a kind, Aces)
+Alice collected 45 from main pot
+*** SUMMARY ***
+Total pot 355 Main pot 45. Side pot 310. | Rake 0
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.players, ['Bob', 'Carol', 'Alice'])
+        self.assertEqual(hh.antes, [20, 20, 15])
+        self.assertEqual(tuple(hh)[-1].stacks, [2640, 3830, 45])
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover
