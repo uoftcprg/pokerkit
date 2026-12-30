@@ -10,6 +10,7 @@ Version 0.7.10 (Planned)
 **Bugfixes**
 
 - ``pokerkit.notation.parse_action()`` now preserves commentary on board dealing actions (``d db``).
+- ``pokerkit.notation.HandHistory.from_pokerstars()`` now uses the full big blind for calls and raises when the big blind is all-in for less.
 - ``pokerkit.notation.HandHistory.from_game_state()`` now keeps the ante trimming status of the state. It was always written as ``false``.
 
 Version 0.7.9 (December 21, 2026)
