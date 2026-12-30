@@ -1657,6 +1657,14 @@ class REParser(Parser, ABC):
 
         seats = list(map(parsed_seats.__getitem__, players))
         antes = list(map(parsed_antes.__getitem__, players))
+
+        # A uniform ante can be smaller only for a player who is all-in.
+        # Match posts to stacks before reversing the heads-up antes.
+        ante = max(antes, default=0)
+        ante_trimming_status = ante > 0 and all(
+            parsed_antes[player] == min(ante, parsed_starting_stacks[player])
+            for player in players
+        )
         blinds_or_straddles = list(
             map(parsed_blinds_or_straddles.__getitem__, players),
         )
@@ -1672,7 +1680,7 @@ class REParser(Parser, ABC):
         actions = self._parse_actions(s, parse_value, players)
         hh = HandHistory(
             variant=variant,
-            ante_trimming_status=sum(map(bool, antes)) > 1,
+            ante_trimming_status=ante_trimming_status,
             antes=antes,
             blinds_or_straddles=blinds_or_straddles,
             min_bet=max(blinds_or_straddles[:2]),
@@ -2660,7 +2668,10 @@ class PokerStarsParser(REParser):
     VARIANTS = {'Hold\'em No Limit': 'NT'}
     SEATS = compile(r'Seat (?P<seat>\d+): (?P<player>.+) \(')
     ANTE_POSTING = compile(
-        r'(?P<player>.+): posts the ante \D?(?P<ante>[0-9.]+)',
+        (
+            r'(?P<player>.+): posts the ante \D?(?P<ante>[0-9.,]+)'
+            r'( and is all-in)?\s*$'
+        ),
     )
     BLIND_OR_STRADDLE_POSTING = compile(
         (
@@ -2668,7 +2679,7 @@ class PokerStarsParser(REParser):
             r' posts'
             r' (small|big)'
             r' blind'
-            r' \D?(?P<blind_or_straddle>[0-9.]+)'
+            r' \D?(?P<blind_or_straddle>[0-9.,]+)'
         ),
     )
     STARTING_STACKS = compile(
@@ -2676,7 +2687,7 @@ class PokerStarsParser(REParser):
             r'Seat'
             r' \d+:'
             r' (?P<player>.+)'
-            r' \(\D?(?P<starting_stack>[0-9.]+)'
+            r' \(\D?(?P<starting_stack>[0-9.,]+)'
             r' in'
             r' chips'
         ),
@@ -2701,7 +2712,7 @@ class PokerStarsParser(REParser):
     FOLDING = compile(r'(?P<player>.+): folds')
     CHECKING_OR_CALLING = compile(r'(?P<player>.+): c(all|heck)s')
     COMPLETION_BETTING_OR_RAISING = compile(
-        r'(?P<player>.+): (bet|raise)s \D?(?P<amount>[0-9.]+)',
+        r'(?P<player>.+): (bet|raise)s \D?(?P<amount>[0-9.,]+)',
     )
     HOLE_CARDS_SHOWING = compile(
         r'(?P<player>.+): shows \[(?P<cards>[1-9TJQKAcdhs ]+)\] (.+)',

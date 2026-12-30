@@ -1030,6 +1030,7 @@ Total pot 17650 | Rake 0
             ['Dan', 'Erin', 'Alice', 'Bob', 'Carol'],
         )
         self.assertEqual(hh.antes, [90] * 5)
+        self.assertTrue(hh.ante_trimming_status)
         self.assertEqual(
             tuple(hh)[-1].stacks,
             [17522, 49599, 22844 - 8240 + 17650, 0, 8095],
@@ -1076,7 +1077,35 @@ Total pot 355 Main pot 45. Side pot 310. | Rake 0
 
         self.assertEqual(hh.players, ['Bob', 'Carol', 'Alice'])
         self.assertEqual(hh.antes, [20, 20, 15])
+        self.assertTrue(hh.ante_trimming_status)
         self.assertEqual(tuple(hh)[-1].stacks, [2640, 3830, 45])
+
+    def test_from_pokerstars_non_uniform_antes(self) -> None:
+        # Bob's larger ante stays in the pot when he folds.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Tournament #2, $10+$1 USD \
+Hold'em No Limit - Level IX (1,500/3,000)
+Table '2 1' 9-max Seat #1 is the button
+Seat 1: Alice (20,000 in chips)
+Seat 2: Bob (20,000 in chips)
+Seat 3: Carol (20,000 in chips)
+Alice: posts the ante 1,000
+Bob: posts the ante 2,000
+Carol: posts the ante 1,000
+Bob: posts small blind 1,500
+Carol: posts big blind 3,000
+*** HOLE CARDS ***
+Alice: raises 3,000 to 6,000
+Bob: folds
+Carol: folds
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.antes, [2000, 1000, 1000])
+        self.assertFalse(hh.ante_trimming_status)
+        self.assertIn('p3 cbr 6000', hh.actions)
+        self.assertEqual(tuple(hh)[-1].stacks, [16500, 16000, 27500])
 
 
 if __name__ == '__main__':
