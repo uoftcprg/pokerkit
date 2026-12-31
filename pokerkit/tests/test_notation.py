@@ -1171,6 +1171,84 @@ Carol: folds
         self.assertIn('p3 cbr 6000', hh.actions)
         self.assertEqual(tuple(hh)[-1].stacks, [16500, 16000, 27500])
 
+    def test_from_pokerstars_small_and_big_blinds(self) -> None:
+        # Carol missed both blinds. The big blind is a live bet, so she
+        # may check. The small blind is dead.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Hold'em No Limit ($1/$2 USD)
+Table 'Pegasus' 6-max Seat #1 is the button
+Seat 1: Dan ($200 in chips)
+Seat 2: Alice ($200 in chips)
+Seat 3: Bob ($200 in chips)
+Seat 4: Carol ($200 in chips)
+Alice: posts small blind $1
+Bob: posts big blind $2
+Carol: posts small & big blinds $3
+*** HOLE CARDS ***
+Carol: checks
+Dan: calls $2
+Alice: calls $1
+Bob: checks
+*** FLOP *** [3s Jd 4c]
+Alice: bets $6
+Bob: folds
+Carol: folds
+Dan: folds
+Uncalled bet ($6) returned to Alice
+Alice collected $9 from pot
+*** SUMMARY ***
+Total pot $9 | Rake $0
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.players, ['Alice', 'Bob', 'Carol', 'Dan'])
+        self.assertEqual(hh.antes, [0, 0, 1, 0])
+        self.assertEqual(hh.blinds_or_straddles, [1, 2, -2, 0])
+
+        for hh in hh, HandHistory.loads(hh.dumps()):
+            self.assertEqual(tuple(hh)[-1].stacks, [207, 198, 197, 198])
+
+    def test_from_pokerstars_dead_small_blind(self) -> None:
+        # Carol missed only the small blind. It is dead, so her all-in
+        # is worth 398 and not 400.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Hold'em No Limit ($2/$5 USD)
+Table 'Sculptor' 6-max Seat #1 is the button
+Seat 1: Dan ($387 in chips)
+Seat 2: Alice ($140 in chips)
+Seat 3: Bob ($552 in chips)
+Seat 4: Carol ($400 in chips)
+Alice: posts small blind $2
+Bob: posts big blind $5
+Carol: posts small blind $2
+*** HOLE CARDS ***
+Carol: raises $15 to $20
+Dan: folds
+Alice: folds
+Bob: raises $532 to $552 and is all-in
+Carol: calls $378 and is all-in
+Uncalled bet ($154) returned to Bob
+*** FLOP *** [5h Kd 7d]
+*** TURN *** [5h Kd 7d] [Th]
+*** RIVER *** [5h Kd 7d Th] [2h]
+*** SHOW DOWN ***
+Bob: shows [Jd Jh] (a pair of Jacks)
+Carol: shows [Kh Ah] (a flush, Ace high)
+Carol collected $800 from pot
+*** SUMMARY ***
+Total pot $800 | Rake $0
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.players, ['Alice', 'Bob', 'Carol', 'Dan'])
+        self.assertEqual(hh.antes, [0, 0, 2, 0])
+        self.assertEqual(hh.blinds_or_straddles, [2, 5, 0, 0])
+
+        for hh in hh, HandHistory.loads(hh.dumps()):
+            self.assertEqual(tuple(hh)[-1].stacks, [138, 154, 800, 387])
+
 
 if __name__ == '__main__':
     main()  # pragma: no cover

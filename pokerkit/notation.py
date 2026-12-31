@@ -2717,8 +2717,8 @@ class PokerStarsParser(REParser):
         (
             r'(?P<player>.+):'
             r' posts'
-            r' (?P<blind>small|big)'
-            r' blind'
+            r' (?P<blind>small & big|small|big)'
+            r' blinds?'
             r' \D?(?P<blind_or_straddle>[0-9.,]+)'
         ),
     )
@@ -2798,6 +2798,62 @@ class PokerStarsParser(REParser):
             add,
         ),
     }
+
+    def _parse_live_and_dead_blinds(
+            self,
+            s: str,
+            parse_value: Callable[[str], int],
+    ) -> tuple[defaultdict[str, int], defaultdict[str, int]]:
+        # A player who missed the blinds posts them to be dealt in. A
+        # missed big blind is a live bet. A missed small blind is dead:
+        # it goes to the pot and does not count toward a call.
+        live_blinds = defaultdict[str, int](int)
+        dead_blinds = defaultdict[str, int](int)
+        m = search(self.BIG_BLIND, s.partition('\n')[0])
+
+        for post in finditer(self.BLIND_OR_STRADDLE_POSTING, s):
+            player = post['player']
+            amount = parse_value(post['blind_or_straddle'])
+            live_amount = amount
+
+            if post['blind'] == 'small & big':
+                if m is None:
+                    big_blind = max(live_blinds.values(), default=amount)
+                else:
+                    big_blind = parse_value(m['big_blind'])
+
+                live_amount = min(amount, big_blind)
+            elif post['blind'] == 'small' and live_blinds:
+                # The small blind of the hand is posted before the rest.
+                live_amount = 0
+
+            live_blinds[player] += live_amount
+            dead_blinds[player] += amount - live_amount
+
+        return live_blinds, dead_blinds
+
+    def _parse_antes(
+            self,
+            s: str,
+            parse_value: Callable[[str], int],
+    ) -> defaultdict[str, int]:
+        antes = super()._parse_antes(s, parse_value)
+        _, dead_blinds = self._parse_live_and_dead_blinds(s, parse_value)
+
+        for player, amount in dead_blinds.items():
+            if amount:
+                antes[player] += amount
+
+        return antes
+
+    def _parse_blinds_or_straddles(
+            self,
+            s: str,
+            parse_value: Callable[[str], int],
+    ) -> defaultdict[str, int]:
+        live_blinds, _ = self._parse_live_and_dead_blinds(s, parse_value)
+
+        return live_blinds
 
     def _parse_big_blind(
             self,
