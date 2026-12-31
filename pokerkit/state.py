@@ -897,6 +897,9 @@ class State:
     :param mode: The mode. Defaults to tournament mode. For more
                  details, please refer to
                  :attr:`pokerkit.state.State.mode`.
+    :param ante_trimming_limit: The maximum amount of each ante subject
+                                to trimming. For more details, see
+                                :attr:`pokerkit.state.State.ante_trimming_limit`.
     :param starting_board_count: The number of boards at the start of
                                  the game. For more details, please
                                  refer to
@@ -1033,6 +1036,13 @@ class State:
     cash-game mode. Tournaments use a stricter rule-set than typical
     cash-games. For more details, please consult
     :class:`pokerkit.state.Mode`.
+    """
+    ante_trimming_limit: int | None = None
+    """The maximum portion of each ante subject to trimming.
+
+    When ante trimming is enabled, chips above this limit are dead
+    money in the main pot, such as a missed small blind. By default
+    the entire ante is subject to trimming.
     """
     starting_board_count: int = 1
     """The number of boards at the start of the game. Defaults to ``1``.
@@ -1244,6 +1254,11 @@ class State:
             raise ValueError('The streets are empty.')
         elif not self.streets[0].hole_dealing_statuses:
             raise ValueError('The first street must be of hole dealing.')
+        elif (
+                self.ante_trimming_limit is not None
+                and self.ante_trimming_limit < 0
+        ):
+            raise ValueError('The ante trimming limit cannot be negative.')
         elif min(self.antes) < 0 or self.bring_in < 0:
             raise ValueError('Negative antes or bring-in was supplied.')
         elif (
@@ -2942,17 +2957,10 @@ class State:
         for i in self.player_indices:
             assert self.payoffs[i] <= 0
 
-            contributions.append(-self.payoffs[i] - self.bets[i])
-            pending_contributions.append(-self.payoffs[i])
-
-        if not self.ante_trimming_status:
-            amount = 0
-
-            for i in self.player_indices:
-                ante = self.get_effective_ante(i)
-                amount += ante
-                contributions[i] -= ante
-                pending_contributions[i] -= ante
+            dead_ante = self._get_dead_ante(i)
+            amount += dead_ante
+            contributions.append(-self.payoffs[i] - self.bets[i] - dead_ante)
+            pending_contributions.append(-self.payoffs[i] - dead_ante)
 
         # Hands mucked or killed at showdown lose eligibility, but their
         # all-ins still separate pots (2024 WSOP Tournament Rules, Rule 74).
@@ -3048,6 +3056,17 @@ class State:
             ante = self.antes[player_index]
 
         return min(ante, self.starting_stacks[player_index])
+
+    def _get_dead_ante(self, player_index: int) -> int:
+        if not self.ante_trimming_status:
+            return self.get_effective_ante(player_index)
+        elif self.ante_trimming_limit is None:
+            return 0
+
+        return max(
+            self.get_effective_ante(player_index) - self.ante_trimming_limit,
+            0,
+        )
 
     @property
     def ante_poster_indices(self) -> Iterator[int]:
@@ -3351,14 +3370,25 @@ class State:
                 player_indices.remove(player_index)
 
         if self.street is not None or self.ante_trimming_status:
-            bet_cutoff = sorted(self.bets)[-2]
+            live_bets = self.bets
+
+            if self.street is None and self.ante_trimming_limit is not None:
+                live_bets = [
+                    self.bets[i] - self._get_dead_ante(i)
+                    for i in self.player_indices
+                ]
+
+            bet_cutoff = sorted(live_bets)[-2]
 
             for i in player_indices:
-                if self.bets[i] > bet_cutoff:
-                    overbet = self.bets[i] - bet_cutoff
+                if live_bets[i] > bet_cutoff:
+                    overbet = live_bets[i] - bet_cutoff
                     self.stacks[i] += overbet
                     self.payoffs[i] += overbet
                     bets[i] = bet_cutoff
+
+                    if self.street is None:
+                        bets[i] += self._get_dead_ante(i)
 
         for i in player_indices:
             self.bets[i] = 0

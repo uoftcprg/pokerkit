@@ -125,6 +125,8 @@ class Poker(ABC):
         you want non-uniform antes like big blind antes, set this to
         ``False``.
         """
+        self.ante_trimming_limit: int | None = None
+        """The maximum portion of each ante subject to trimming, if any."""
         self.raw_antes: ValuesLike = raw_antes
         """The "raw" antes.
 
@@ -232,6 +234,7 @@ class Poker(ABC):
             raw_starting_stacks,
             player_count,
             mode=self.mode,
+            ante_trimming_limit=self.ante_trimming_limit,
             starting_board_count=self.starting_board_count,
             divmod=self.divmod,
             rake=self.rake,
