@@ -313,6 +313,25 @@ class StateTestCase(TestCase):
             1,
         )
 
+    def test_ante_trimming_limit(self) -> None:
+        game = NoLimitTexasHoldem((), True, (1, 1, 7), (5, 10), 10)
+        game.ante_trimming_limit = 2
+        state = game((1, 1, 200), 3)
+
+        while state.can_post_ante():
+            state.post_ante()
+
+        # Return one unmatched chip from the ante. The entire missed
+        # small blind stays in the main pot.
+        self.assertEqual(state.collect_bets().bets, (1, 1, 6))
+        self.assertEqual(state.stacks, [0, 0, 194])
+        self.assertEqual(tuple(state.pots), (Pot(0, 8, (0, 1, 2)),))
+
+        game.ante_trimming_limit = -1
+
+        with self.assertRaises(ValueError):
+            game((1, 1, 200), 3)
+
     def test_all_ins(self) -> None:
         state = NoLimitTexasHoldem.create_state(
             (

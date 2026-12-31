@@ -1205,6 +1205,7 @@ Total pot $9 | Rake $0
         self.assertEqual(hh.players, ['Alice', 'Bob', 'Carol', 'Dan'])
         self.assertEqual(hh.antes, [0, 0, 1, 0])
         self.assertEqual(hh.blinds_or_straddles, [1, 2, -2, 0])
+        self.assertNotIn('ante_trimming_limit', hh.dumps())
 
         for hh in hh, HandHistory.loads(hh.dumps()):
             self.assertEqual(tuple(hh)[-1].stacks, [207, 198, 197, 198])
@@ -1248,6 +1249,103 @@ Total pot $800 | Rake $0
 
         for hh in hh, HandHistory.loads(hh.dumps()):
             self.assertEqual(tuple(hh)[-1].stacks, [138, 154, 800, 387])
+
+    def test_from_pokerstars_reordered_blinds(self) -> None:
+        # Alice is the live small blind even when Bob's post comes first.
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Hold'em No Limit ($1/$2 USD)
+Table 'Pegasus' 6-max Seat #1 is the button
+Seat 1: Dan ($200 in chips)
+Seat 2: Alice ($200 in chips)
+Seat 3: Bob ($200 in chips)
+Bob: posts big blind $2
+Alice: posts small blind $1
+*** HOLE CARDS ***
+Dan: folds
+Alice: folds
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.antes, [0, 0, 0])
+        self.assertEqual(hh.blinds_or_straddles, [1, 2, 0])
+        self.assertEqual(tuple(hh)[-1].stacks, [199, 201, 200])
+
+    def test_from_pokerstars_quoted_blind_post(self) -> None:
+        hh, = HandHistory.from_pokerstars(
+            """PokerStars Hand #1: Hold'em No Limit ($1/$2 USD)
+Table 'Pegasus' 2-max Seat #1 is the button
+Seat 1: Alice ($200 in chips)
+Seat 2: Bob ($200 in chips)
+Alice: posts small blind $1
+Bob: posts big blind $2
+*** HOLE CARDS ***
+Alice said, "Carol: posts small & big blinds $3"
+Alice: folds
+""",
+            error_status=True,
+        )
+
+        self.assertEqual(hh.players, ['Bob', 'Alice'])
+        self.assertEqual(hh.antes, [0, 0])
+        self.assertEqual(tuple(hh)[-1].stacks, [201, 199])
+
+    def test_from_pokerstars_short_ante_with_dead_blind(self) -> None:
+        # Dan can win one chip from each ante plus Carol's dead blind.
+        for post, action in (
+                ('small blind $5', 'calls $10'),
+                ('small & big blinds $15', 'checks'),
+        ):
+            with self.subTest(post=post):
+                hh, = HandHistory.from_pokerstars(
+                    f"""PokerStars Hand #1: Hold'em No Limit ($5/$10 USD)
+Table 'Pegasus' 6-max Seat #1 is the button
+Seat 1: Dan ($1 in chips)
+Seat 2: Alice ($200 in chips)
+Seat 3: Bob ($200 in chips)
+Seat 4: Carol ($200 in chips)
+Alice: posts the ante $2
+Bob: posts the ante $2
+Carol: posts the ante $2
+Dan: posts the ante $1 and is all-in
+Alice: posts small blind $5
+Bob: posts big blind $10
+Carol: posts {post}
+*** HOLE CARDS ***
+Carol: {action}
+Alice: calls $5
+Bob: checks
+*** FLOP *** [Ah 7c 2d]
+Alice: checks
+Bob: checks
+Carol: checks
+*** TURN *** [Ah 7c 2d] [8s]
+Alice: checks
+Bob: checks
+Carol: checks
+*** RIVER *** [Ah 7c 2d 8s] [9s]
+Alice: checks
+Bob: checks
+Carol: checks
+*** SHOW DOWN ***
+Alice: shows [Kc Kd] (a pair of Kings)
+Bob: shows [Qc Qd] (a pair of Queens)
+Carol: shows [Jc Jd] (a pair of Jacks)
+Dan: shows [As Ac] (three of a kind, Aces)
+Alice collected $33 from side pot
+Dan collected $9 from main pot
+""",
+                    error_status=True,
+                )
+
+                self.assertEqual(hh.antes, [2, 2, 7, 1])
+
+                for replay in hh, HandHistory.loads(hh.dumps()):
+                    self.assertEqual(replay.ante_trimming_limit, 2)
+                    self.assertEqual(
+                        tuple(replay)[-1].stacks,
+                        [221, 188, 183, 9],
+                    )
 
 
 if __name__ == '__main__':

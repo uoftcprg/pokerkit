@@ -589,6 +589,8 @@ Ante Trimming Status
 
 Simply put, it should be ``False`` for non-uniform antes and ``True`` for uniform antes. See the previous section on this parameter on why it is necessary to specify this separately from the ante amounts.
 
+When a hand includes a uniform ante and a missed small blind, PokerKit records both in ``antes`` and sets ``ante_trimming_limit`` to the regular ante. For example, with a two-chip ante and a missed five-chip blind, the returning player posts seven chips. Only the first two count toward matching other players' antes. The remaining five stay in the main pot even when another player is all-in for a single chip.
+
 "Raw" Antes
 ^^^^^^^^^^^
 

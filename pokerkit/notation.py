@@ -85,6 +85,9 @@ class HandHistory(Iterable[State]):
     :param ante_trimming_status: The ante trimming status. For more
                                  information, please refer to
                                  :attr:`pokerkit.notation.HandHistory.ante_trimming_status`.
+    :param ante_trimming_limit: The maximum amount of each ante subject
+                                to trimming. For more information, see
+                                :attr:`pokerkit.state.State.ante_trimming_limit`.
     :param starting_board_count: The starting board count. For more
                                  information, please refer to
                                  :attr:`pokerkit.notation.HandHistory.starting_board_count`.
@@ -398,6 +401,7 @@ class HandHistory(Iterable[State]):
         'currency',
         'currency_symbol',
         'ante_trimming_status',
+        'ante_trimming_limit',
         'starting_board_count',
         'max_completion_betting_or_raising_count',
         'open_pair_big_betting_status',
@@ -422,6 +426,8 @@ class HandHistory(Iterable[State]):
     """The variant name."""
     ante_trimming_status: bool = False
     """The ante trimming status."""
+    ante_trimming_limit: int | None = None
+    """The maximum trimmable portion of each ante, excluding dead blinds."""
     starting_board_count: int | None = None
     """The starting board count (``None`` for one board).
 
@@ -779,6 +785,7 @@ class HandHistory(Iterable[State]):
             )
 
         kwargs.setdefault('ante_trimming_status', state.ante_trimming_status)
+        kwargs.setdefault('ante_trimming_limit', state.ante_trimming_limit)
 
         for name in cls.rule_field_names:
             if getattr(state, name):
@@ -1114,6 +1121,7 @@ class HandHistory(Iterable[State]):
         kwargs.pop('actions')
 
         game = self.game_type(**kwargs, mode=Mode.CASH_GAME)
+        game.ante_trimming_limit = self.ante_trimming_limit
 
         if self.max_completion_betting_or_raising_count is not None:
             count = None
@@ -1635,20 +1643,33 @@ class REParser(Parser, ABC):
         parsed_players = self._parse_players(s)
         variant = self._parse_variant(s)
         parsed_antes = self._parse_antes(s, parse_value)
-        parsed_blinds_or_straddles = self._parse_blinds_or_straddles(
-            s,
-            parse_value,
-        )
         parsed_starting_stacks = self._parse_starting_stacks(s, parse_value)
         players = sorted(parsed_players, key=parsed_seats.__getitem__)
         seats = list(map(parsed_seats.__getitem__, players))
         players = self._get_ordered_players(
             s,
             final_seat,
-            parsed_blinds_or_straddles,
             players,
             seats,
         )
+
+        parsed_blinds_or_straddles, dead_blinds = (
+            self._parse_blinds_or_straddles(s, parse_value, players)
+        )
+
+        # Determine the uniform ante before adding dead blinds. Only
+        # a player who is all-in can post less than the regular ante.
+        ante = max(parsed_antes.values(), default=0)
+        ante_trimming_status = ante > 0 and all(
+            parsed_antes[player] == min(ante, parsed_starting_stacks[player])
+            for player in players
+        )
+        ante_trimming_limit = (
+            ante if ante_trimming_status and dead_blinds else None
+        )
+
+        for player, amount in dead_blinds.items():
+            parsed_antes[player] += amount
 
         full_blind_or_straddle_status = False
         big_blind = self._parse_big_blind(s, parse_value, players)
@@ -1678,14 +1699,6 @@ class REParser(Parser, ABC):
 
         seats = list(map(parsed_seats.__getitem__, players))
         antes = list(map(parsed_antes.__getitem__, players))
-
-        # A uniform ante can be smaller only for a player who is all-in.
-        # Match posts to stacks before reversing the heads-up antes.
-        ante = max(antes, default=0)
-        ante_trimming_status = ante > 0 and all(
-            parsed_antes[player] == min(ante, parsed_starting_stacks[player])
-            for player in players
-        )
         blinds_or_straddles = list(
             map(parsed_blinds_or_straddles.__getitem__, players),
         )
@@ -1701,6 +1714,7 @@ class REParser(Parser, ABC):
         hh = HandHistory(
             variant=variant,
             ante_trimming_status=ante_trimming_status,
+            ante_trimming_limit=ante_trimming_limit,
             antes=antes,
             blinds_or_straddles=blinds_or_straddles,
             min_bet=max(blinds_or_straddles[:2]),
@@ -1785,7 +1799,8 @@ class REParser(Parser, ABC):
             self,
             s: str,
             parse_value: Callable[[str], int],
-    ) -> defaultdict[str, int]:
+            players: Sequence[str],
+    ) -> tuple[defaultdict[str, int], dict[str, int]]:
         blinds_or_straddles = defaultdict(int)
 
         for line in s.splitlines():
@@ -1794,7 +1809,7 @@ class REParser(Parser, ABC):
                     m['blind_or_straddle'],
                 )
 
-        return blinds_or_straddles
+        return blinds_or_straddles, {}
 
     def _parse_big_blind(
             self,
@@ -1821,23 +1836,24 @@ class REParser(Parser, ABC):
             self,
             s: str,
             final_seat: int,
-            parsed_blinds_or_straddles: defaultdict[str, int],
             players: list[str],
             seats: list[int],
     ) -> list[str]:
         if final_seat in seats:
             final_player_index = seats.index(final_seat)
         else:
-            if parsed_blinds_or_straddles:
-                initial_player = next(iter(parsed_blinds_or_straddles))
-                initial_player_index = players.index(initial_player)
+            for line in s.splitlines():
+                if m := search(self.BLIND_OR_STRADDLE_POSTING, line):
+                    initial_player_index = players.index(m['player'])
 
-                if len(players) == 2:
-                    final_player_index = initial_player_index
-                else:
-                    final_player_index = initial_player_index - 1
+                    break
             else:
                 raise ValueError('Cannot find button.')
+
+            if len(players) == 2:
+                final_player_index = initial_player_index
+            else:
+                final_player_index = initial_player_index - 1
 
         return list(rotated(players, -final_player_index - 1))
 
@@ -2367,14 +2383,12 @@ class IPokerNetworkParser(REParser):
             self,
             s: str,
             final_seat: int,
-            parsed_blinds_or_straddles: defaultdict[str, int],
             players: list[str],
             seats: list[int],
     ) -> list[str]:
         players = super()._get_ordered_players(
             s,
             final_seat,
-            parsed_blinds_or_straddles,
             players,
             seats,
         )
@@ -2715,12 +2729,11 @@ class PokerStarsParser(REParser):
     )
     BLIND_OR_STRADDLE_POSTING = compile(
         (
-            r'(?P<player>.+):'
-            r' posts'
-            r' (?P<blind>small & big|small|big)'
-            r' blinds?'
-            r' \D?(?P<blind_or_straddle>[0-9.,]+)'
+            r'^(?P<player>.+): posts (?P<blind>small & big|small|big)'
+            r' blinds? \D?(?P<blind_or_straddle>[0-9.,]+)'
+            r'( and is all-in)?[ \t\r]*$'
         ),
+        MULTILINE,
     )
     STARTING_STACKS = compile(
         (
@@ -2799,16 +2812,15 @@ class PokerStarsParser(REParser):
         ),
     }
 
-    def _parse_live_and_dead_blinds(
+    def _parse_blinds_or_straddles(
             self,
             s: str,
             parse_value: Callable[[str], int],
-    ) -> tuple[defaultdict[str, int], defaultdict[str, int]]:
-        # A player who missed the blinds posts them to be dealt in. A
-        # missed big blind is a live bet. A missed small blind is dead:
-        # it goes to the pot and does not count toward a call.
+            players: Sequence[str],
+    ) -> tuple[defaultdict[str, int], dict[str, int]]:
         live_blinds = defaultdict[str, int](int)
         dead_blinds = defaultdict[str, int](int)
+        small_blind_player = players[-1 if len(players) == 2 else 0]
         m = search(self.BIG_BLIND, s.partition('\n')[0])
 
         for post in finditer(self.BLIND_OR_STRADDLE_POSTING, s):
@@ -2823,37 +2835,16 @@ class PokerStarsParser(REParser):
                     big_blind = parse_value(m['big_blind'])
 
                 live_amount = min(amount, big_blind)
-            elif post['blind'] == 'small' and live_blinds:
-                # The small blind of the hand is posted before the rest.
+            elif post['blind'] == 'small' and player != small_blind_player:
+                # A missed small blind is dead regardless of post order.
                 live_amount = 0
 
             live_blinds[player] += live_amount
-            dead_blinds[player] += amount - live_amount
+
+            if amount > live_amount:
+                dead_blinds[player] += amount - live_amount
 
         return live_blinds, dead_blinds
-
-    def _parse_antes(
-            self,
-            s: str,
-            parse_value: Callable[[str], int],
-    ) -> defaultdict[str, int]:
-        antes = super()._parse_antes(s, parse_value)
-        _, dead_blinds = self._parse_live_and_dead_blinds(s, parse_value)
-
-        for player, amount in dead_blinds.items():
-            if amount:
-                antes[player] += amount
-
-        return antes
-
-    def _parse_blinds_or_straddles(
-            self,
-            s: str,
-            parse_value: Callable[[str], int],
-    ) -> defaultdict[str, int]:
-        live_blinds, _ = self._parse_live_and_dead_blinds(s, parse_value)
-
-        return live_blinds
 
     def _parse_big_blind(
             self,
