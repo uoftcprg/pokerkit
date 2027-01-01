@@ -530,6 +530,20 @@ class HandHistoryTestCase(TestCase):
 
         self.assertSequenceEqual(actual, [0, 1])
 
+        # Nobody qualifies for the low, so the low-only equities are
+        # all zero instead of raising ``ZeroDivisionError``.
+        actual = calculate_equities(
+            ((cards,) for cards in hole_cards),
+            board_cards,
+            4,
+            5,
+            Deck.STANDARD,
+            (OmahaEightOrBetterLowHand,),
+            sample_count=1,
+        )
+
+        self.assertSequenceEqual(actual, [0, 0])
+
     def test_calculate_icm(self) -> None:
         self.assertSequenceEqual(
             calculate_icm([50, 30, 20], [100, 100]),

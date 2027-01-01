@@ -197,8 +197,9 @@ def __calculate_equities_0(
                 if status:
                     equities[i] += increment
 
-    for i, equity in enumerate(equities):
-        equities[i] = equity / qualification_count
+    if qualification_count:
+        for i, equity in enumerate(equities):
+            equities[i] = equity / qualification_count
 
     return equities
 
